@@ -1,16 +1,18 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
 #pragma once
 
+#include "../yase_internal.h"
 #include <atomic>
 #include <mutex>
-#include "../yase_internal.h"
 
 namespace yase {
 
 // Low-level primitives for reading and writing pages
 struct BaseFile {
   BaseFile() {}
-  BaseFile(std::string name);
+  explicit BaseFile(std::string name);
   ~BaseFile();
 
   // Write a page to storage
@@ -28,7 +30,7 @@ struct BaseFile {
   // Return the number of created pages
   inline uint32_t GetPageCount() { return page_count; }
 
-  //Return the file descriptor
+  // Return the file descriptor
   inline int GetFd() { return id; }
 
   // ID of this file, also the file descriptor of the underlying file
@@ -37,8 +39,8 @@ struct BaseFile {
   // Number of pages the file currently has
   std::atomic<uint32_t> page_count;
 
-  //add a lock for synchronization
+  // add a lock for synchronization
   std::mutex file_lock;
 };
 
-}  // namespace yase
+} // namespace yase

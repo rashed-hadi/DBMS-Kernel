@@ -1,5 +1,5 @@
-// YASE - Yet Another Storage Engine
-// Author: Rashed Hadi
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
 #pragma once
 #include <atomic>
@@ -34,8 +34,7 @@ struct PageId {
   inline uint32_t GetFileId() const { return value >> 32UL; }
 };
 
-// Record ID - Same as PageId, but uses the 8 LSBs:
-// |---32 bits--|--16 bits--|--16 bits--|
+// Record ID - Same as PageId, but uses the 8 LSBs for slot id
 struct RID : PageId {
   // Constructors
   explicit RID(uint64_t v) { value = v; }
@@ -53,7 +52,6 @@ inline bool operator==(const RID &lhs, const RID &rhs) {
 inline bool operator!=(const RID &lhs, const RID &rhs) { return !(lhs == rhs); }
 
 struct Transaction {
-  // CHANGE TO SUPORT MULTITHREAD ACCESSS
   const static uint32_t kStateInProgress = 2;
   const static uint32_t kStateCommitted = 1;
   const static uint32_t kStateAborted = 3;

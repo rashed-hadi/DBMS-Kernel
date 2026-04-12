@@ -1,53 +1,61 @@
-// YASE - Yet Another Storage Engline
+// DBMS - Database Management System
 // Author - Rashed Hadi
 
-#include "table.h"
-#include "buffer_manager.h"
+#include "Storage/table.h"
+#include "Storage/buffer_manager.h"
 #include "../Log/log_manager.h"
 #include <string>
 #include "../Lock/lock_manager.h"
 
 namespace yase {
 
+// table creation is done by page allocation
 Table::Table(std::string name, uint32_t record_size)
   : table_name(name), file(name, record_size), record_size(record_size) {
   // Allocate a new page for the table
   next_free_pid = file.AllocatePage();
 }
 
+// insert record into a table
 RID Table::Insert(const char *record) {
-  // Obtain buffer manager instance
+
   auto *bm = BufferManager::Get();
 
   LogManager *lm = LogManager::Get();
 
-  // read into pid
   PageId pid;
 
-retry:
+// retry loop allows for concurrency
+// pid snapshots next_free_pid at the start of each attempt so we can 
+// detect if another thread advanced next_free_pid while we are working
 
+retry:
+  // get the current free page and pin
   pid = next_free_pid;
   Page *p = bm->PinPage(next_free_pid);
   if (!p) {
-    // Page pin failed
     return RID();
   }
 
   p->page_lock.lock();
 
+  // try to insert into the data page
   DataPage *dp = p->GetDataPage();
   uint32_t slot = 0;
   if (!dp->Insert(record, slot)) {
+    // page is full so we release and find a new free page
     p->page_lock.unlock();
     bm->UnpinPage(p);
 
     latch.lock();
-    // Check if still the same
+    // we only advance next_free_pid if another thread has not already done it
     uint32_t nfp_fd = next_free_pid.GetFileId();
     uint32_t nfp_pn = next_free_pid.GetPageNum();
     uint32_t pid_fd = pid.GetFileId();
     uint32_t pid_pn = pid.GetPageNum();
 
+    // if the page we tried with is still the next_free_pid
+    // we allocate a new one
     if (nfp_fd == pid_fd && nfp_pn == pid_pn) {
       next_free_pid = file.AllocatePage();
     }
@@ -55,12 +63,13 @@ retry:
 
 
     if (!next_free_pid.IsValid()) {
-      // Probably no space - return invalid RID
+      // file is out of space
       return RID();
     }
     goto retry;
   }
 
+  // inset succeded so we mark as dirty, log, then unpin
   p->SetDirty(true);
   p->page_lock.unlock();
   if (lm != nullptr) {
@@ -68,7 +77,7 @@ retry:
   }
   bm->UnpinPage(p);
 
-  // Mark the slot allocation in directory page
+  // update the dir entry to reflect one fewer free slot
   static uint32_t entries_per_dir_page = PAGE_SIZE / sizeof(DirectoryPage::Entry);
   uint32_t dir_page_num = (next_free_pid.GetPageNum() / entries_per_dir_page);
   PageId dir_pid(file.GetDir()->GetId(), dir_page_num);
@@ -91,7 +100,9 @@ retry:
   return RID(next_free_pid, slot);
 }
 
+// read record into buffer
 bool Table::Read(RID rid, void *out_buf) {
+  // initial check
   if (!rid.IsValid() || !file.PageExists(rid)) {
     return false;
   }
@@ -106,6 +117,7 @@ bool Table::Read(RID rid, void *out_buf) {
 
   p->page_lock.lock();
 
+  // read unlock and unpin
   DataPage *dp = p->GetDataPage();
   bool success = dp->Read(rid, out_buf);
 
@@ -114,7 +126,9 @@ bool Table::Read(RID rid, void *out_buf) {
   return success;
 }
 
+// delete a record
 bool Table::Delete(RID rid) {
+  // intial check
   if (!rid.IsValid()) {
     return false;
   }
@@ -130,6 +144,7 @@ bool Table::Delete(RID rid) {
 
   p->page_lock.lock();
 
+  // delete the record from pinned data page
   DataPage *dp = p->GetDataPage();
   bool success = dp->Delete(rid);
   if (success) {
@@ -137,13 +152,14 @@ bool Table::Delete(RID rid) {
   }
 
   p->page_lock.unlock();
-  if (lm != nullptr){
+  if (success && lm != nullptr) {
     lm->LogDelete(rid);
   }
   bm->UnpinPage(p);
 
   if (success) {
     // Mark the dellocation in directory page
+    // increment free slots in the page
     uint32_t entries_per_dir_page = PAGE_SIZE / sizeof(DirectoryPage::Entry);
     uint32_t dir_page_num = rid.GetPageNum() / entries_per_dir_page;
     PageId dir_pid(file.GetDir()->GetId(), dir_page_num);
@@ -167,13 +183,15 @@ bool Table::Delete(RID rid) {
   return success;
 }
 
+// update a record
 bool Table::Update(RID rid, const char *record) {
+  // initial check
   if (!rid.IsValid()) {
     return false;
   }
   auto *bm = BufferManager::Get();
   LogManager *lm = LogManager::Get();
-  
+
   Page *p = bm->PinPage(PageId(rid.GetFileId(), rid.GetPageNum()));
 
   if (!p) {
@@ -182,6 +200,7 @@ bool Table::Update(RID rid, const char *record) {
 
   p->page_lock.lock();
 
+  // update the pined data page
   DataPage *dp = p->GetDataPage();
   bool success = dp->Update(rid, record);
   if (success) {
@@ -189,7 +208,7 @@ bool Table::Update(RID rid, const char *record) {
   }
 
   p->page_lock.unlock();
-  if(lm != nullptr){
+  if (success && lm != nullptr) {
     lm->LogUpdate(rid, record, this->record_size);
   }
   bm->UnpinPage(p);

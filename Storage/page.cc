@@ -1,9 +1,15 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
-#include "page.h"
+#include "Storage/page.h"
 
 namespace yase {
 
+
+// insert a new record into a page
 bool DataPage::Insert(const char *record, uint32_t &out_slot_id) {
+
+  //check if there is space on the page
   auto max_slots = GetCapacity(record_size);
   if (record_count + 1 > max_slots) {
     return false;
@@ -12,54 +18,69 @@ bool DataPage::Insert(const char *record, uint32_t &out_slot_id) {
   // Search through the space to find a free slot
   for (uint32_t i = 0; i < max_slots; ++i) {
     if (!SlotOccupied(i)) {
+      //set the bit to occupied
       SetBitArray(i, true);
       LOG_IF(FATAL, !SlotOccupied(i)) << "Failed setting bit array";
 
       out_slot_id = i;
       uint32_t off = i * record_size;
+      //copy over the data
       memcpy(&data[off], record, record_size);
+      //increment the page'r record count
       ++record_count;
       return true;
     }
   }
+
   return false;
 }
 
+
+// read record to out buffer
 bool DataPage::Read(RID rid, void *out_buf) {
+  // check if slot is occupied
   if (!SlotOccupied(rid.GetSlotId())) {
     return false;
   }
+  // copy mem to out buf
   uint32_t off = rid.GetSlotId() * record_size;
   memcpy(out_buf, &data[off], record_size);
   return true;
 }
 
+// delete a record
 bool DataPage::Delete(RID rid) {
+  // check if slot is occupied
   if (!SlotOccupied(rid.GetSlotId())) {
     return false;
   }
-
+  //set bit array to empty
   SetBitArray(rid.GetSlotId(), false);
   LOG_IF(FATAL, SlotOccupied(rid.GetSlotId())) << "Error clearing bit array";
   --record_count;
   return true;
 }
 
+// update record
 bool DataPage::Update(RID rid, const char *record) {
+  // check if occupied
   if (!SlotOccupied(rid.GetSlotId())) {
     return false;
   }
+  // write over the record
   uint32_t off = rid.GetSlotId() * record_size;
   memcpy(&data[off], record, record_size);
   return true;
 }
 
+// check if certain slot occupied
 bool DataPage::SlotOccupied(uint16_t slot_id) {
   char &byte = data[PAGE_SIZE - sizeof(record_size) - sizeof(record_count) - slot_id / 8 - 1];
   uint32_t pos = slot_id % 8;
   return byte & (uint8_t{1} << pos);
 }
 
+// update a slot's bit value (occupied or unoccupied)
 void DataPage::SetBitArray(uint32_t slot_id, bool value) {
   uint32_t idx = PAGE_SIZE - sizeof(record_size) - sizeof(record_count) - slot_id / 8 - 1;
   char &byte = data[idx];
@@ -73,6 +94,7 @@ void DataPage::SetBitArray(uint32_t slot_id, bool value) {
   }
 }
 
+// page capacity calc helper
 uint16_t DataPage::GetCapacity(uint16_t record_size) {
   uint32_t bits_per_record = record_size * 8 + 1;
   uint16_t nrecs = (PAGE_SIZE - sizeof(record_size) - sizeof(record_count)) * 8 / bits_per_record;

@@ -1,6 +1,6 @@
-# YASE
-YASE - Yet Another Storage System 
 
+# DBMS - Database Management System
+Welcome to Rashed Hadi's DBMS!
 
 ## Build
 

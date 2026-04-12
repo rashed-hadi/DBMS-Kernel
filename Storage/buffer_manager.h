@@ -1,5 +1,6 @@
-// YASE - Yet Another Storage Engine
+// DBMS - Databse Management System
 // Author - Rashed Hadi
+
 #pragma once
 
 #include <algorithm>
@@ -14,13 +15,11 @@
 #include "page.h"
 
 namespace yase {
-// 4Kb pages
-// const int PAGE_SIZE = 4096
 
 struct BufferManager;
 
-// Representation of a page in memory. The buffer has an array of Pages to
-// accommodate DataPages and DirectoryPages.
+// Representation of a page in memory.
+// The buffer has an array of Pages to accommodate DataPages and DirectoryPages.
 struct Page {
   // Whether the page is dirty
   bool is_dirty;
@@ -85,28 +84,23 @@ struct BufferManager {
   void operator=(BufferManager const &) = delete;
 
   // Pin a page
-  // @page_id: ID of the page to pin
-  // Returns a page frame containing the pinned page; nullptr if the page cannot
-  // be pinned
+  // Returns a page frame containing the pinned page or nullptr
   Page *PinPage(PageId page_id);
 
   // Unpin a page
-  // @page: Page to unpin
   void UnpinPage(Page *page);
 
   // Add the file ID - BaseFile* mappings to support multiple tables
-  // @file: pointer to the File object
   void RegisterFile(BaseFile *bf);
 
   // Buffer manager constructor
-  // @page_count: number of pages in the buffer pool
   explicit BufferManager(uint32_t page_count);
   ~BufferManager();
 
-  // File ID - BaseFile* mapping
+  // File ID - BaseFile* map
   std::map<int, BaseFile *> file_map;
 
-  // Page ID - Page frame mapping
+  // Page ID - Page frame map
   std::unordered_map<PageId, Page *, PageIdHash, PageIdEqual> page_map;
 
   // Number of page frames

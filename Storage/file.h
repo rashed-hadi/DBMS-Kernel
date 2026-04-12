@@ -1,16 +1,18 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
 #pragma once
 
 #include "../yase_internal.h"
-#include "basefile.h"
-#include "page.h"
+#include "Storage/basefile.h"
+#include "Storage/page.h"
 
 namespace yase {
 
 // Underlying structure of Table to read/write data
 struct File : public BaseFile {
-  File(std::string name, uint16_t record_size);
   ~File();
+  File(std::string name, uint16_t record_size);
 
   // Allocate a new data page
   // Returns the Page ID of the allocated page
@@ -18,7 +20,6 @@ struct File : public BaseFile {
   PageId AllocatePage();
 
   // Deallocate an existing page
-  // @pid: ID of the page to be deallocated
   // Returns true/false if the page is deallocated/already deallocated
   bool DeallocatePage(PageId pid);
 
@@ -39,4 +40,4 @@ struct File : public BaseFile {
   uint16_t record_size;
 };
 
-}  // namespace yase
+} // namespace yase
