@@ -1,21 +1,21 @@
-
+// YASE - Yet Another Storage Engine
+// Author - Rashed Hadi
 #pragma once
 
 #include <algorithm>
-#include <list>
-#include <memory>
-#include <map>
-#include <mutex>
-
 #include <gtest/gtest_prod.h>
+#include <list>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
 
 #include "file.h"
 #include "page.h"
 
 namespace yase {
-  /* added to remove an error*/
-  // const int PAGE_SIZE = 4096;  // 4KB pages
-
+// 4Kb pages
+// const int PAGE_SIZE = 4096
 
 struct BufferManager;
 
@@ -37,7 +37,7 @@ struct Page {
   Page() : is_dirty(false), pin_count(0) {}
   ~Page() {}
 
-  //add latch to a page
+  // add latch to a page
   std::mutex page_lock;
 
   // Helper functions
@@ -53,22 +53,23 @@ struct Page {
 
 // Hash function for PageId
 struct PageIdHash {
-    std::size_t operator()(const PageId& pid) const {
-        return std::hash<int>()(pid.GetFileId()) ^ (std::hash<int>()(pid.GetPageNum()) << 1);
-    }
+  std::size_t operator()(const PageId &pid) const {
+    return std::hash<int>()(pid.GetFileId()) ^
+           (std::hash<int>()(pid.GetPageNum()) << 1);
+  }
 };
 
 // Equality function for PageId
 struct PageIdEqual {
-    bool operator()(const PageId& lhs, const PageId& rhs) const {
-      // extract file ids and page nums for comparison
-      uint32_t lhs_file_id = lhs.GetFileId();
-      uint32_t lhs_page_num = lhs.GetPageNum();
-      uint32_t rhs_file_id = rhs.GetFileId();
-      uint32_t rhs_page_num = rhs.GetPageNum();
+  bool operator()(const PageId &lhs, const PageId &rhs) const {
+    // extract file ids and page nums for comparison
+    uint32_t lhs_file_id = lhs.GetFileId();
+    uint32_t lhs_page_num = lhs.GetPageNum();
+    uint32_t rhs_file_id = rhs.GetFileId();
+    uint32_t rhs_page_num = rhs.GetPageNum();
 
-      return lhs_file_id == rhs_file_id && lhs_page_num == rhs_page_num;
-    }
+    return lhs_file_id == rhs_file_id && lhs_page_num == rhs_page_num;
+  }
 };
 
 struct BufferManager {
@@ -77,9 +78,7 @@ struct BufferManager {
   inline static void Initialize(uint32_t page_count) {
     BufferManager::instance = new BufferManager(page_count);
   }
-  inline static void Uninitialize() {
-    delete BufferManager::instance;
-  }
+  inline static void Uninitialize() { delete BufferManager::instance; }
   inline static BufferManager *Get() { return instance; }
 
   BufferManager(BufferManager const &) = delete;
@@ -101,14 +100,14 @@ struct BufferManager {
 
   // Buffer manager constructor
   // @page_count: number of pages in the buffer pool
-  BufferManager(uint32_t page_count);
+  explicit BufferManager(uint32_t page_count);
   ~BufferManager();
 
   // File ID - BaseFile* mapping
-  std::map<int, BaseFile*> file_map;
+  std::map<int, BaseFile *> file_map;
 
   // Page ID - Page frame mapping
-  std::unordered_map<PageId, Page*, PageIdHash, PageIdEqual> page_map;
+  std::unordered_map<PageId, Page *, PageIdHash, PageIdEqual> page_map;
 
   // Number of page frames
   uint32_t page_count;
@@ -116,10 +115,10 @@ struct BufferManager {
   // An array of buffer pages
   Page *page_frames;
 
-  //add a lru queue for eviction
+  // add a lru queue for eviction
   std::list<Page *> lru_queue;
 
-  //add a lock for synchronization
+  // add a lock for synchronization
   std::mutex buffer_lock;
 };
-}  // namespace yase
+} // namespace yase

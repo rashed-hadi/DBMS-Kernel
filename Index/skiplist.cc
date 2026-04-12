@@ -1,4 +1,5 @@
-
+// YASE: Yet Another Storage Engine
+// Author: Rashed Hadi
 
 #include "skiplist.h"
 

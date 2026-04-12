@@ -1,7 +1,10 @@
+// YASE - Yet Another Storage Engline
+// Author - Rashed Hadi
 
 #include "table.h"
 #include "buffer_manager.h"
 #include "../Log/log_manager.h"
+#include <string>
 #include "../Lock/lock_manager.h"
 
 namespace yase {
@@ -13,22 +16,21 @@ Table::Table(std::string name, uint32_t record_size)
 }
 
 RID Table::Insert(const char *record) {
-  // Obtain buffer manager instance 
+  // Obtain buffer manager instance
   auto *bm = BufferManager::Get();
 
   LogManager *lm = LogManager::Get();
 
-  //read into pid
+  // read into pid
   PageId pid;
 
 retry:
 
   pid = next_free_pid;
-  
   Page *p = bm->PinPage(next_free_pid);
   if (!p) {
     // Page pin failed
-    return RID(); 
+    return RID();
   }
 
   p->page_lock.lock();
@@ -49,7 +51,6 @@ retry:
     if (nfp_fd == pid_fd && nfp_pn == pid_pn) {
       next_free_pid = file.AllocatePage();
     }
-    
     latch.unlock();
 
 
@@ -62,7 +63,7 @@ retry:
 
   p->SetDirty(true);
   p->page_lock.unlock();
-  if (lm != nullptr){
+  if (lm != nullptr) {
     lm->LogInsert(RID(next_free_pid, slot), record, this->record_size);
   }
   bm->UnpinPage(p);
@@ -91,7 +92,7 @@ retry:
 }
 
 bool Table::Read(RID rid, void *out_buf) {
-  if (!rid.IsValid() || !file.PageExists(rid.GetPageNum())) {
+  if (!rid.IsValid() || !file.PageExists(rid)) {
     return false;
   }
 

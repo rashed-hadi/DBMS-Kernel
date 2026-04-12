@@ -1,6 +1,7 @@
+// YASE - Yet Another Storage Engine
+// Author: Rashed Hadi
 
 #pragma once
-
 #include <atomic>
 #include <list>
 #include <mutex>
@@ -10,13 +11,13 @@
 namespace yase {
 
 // Page ID - a 64-bit integer
+// Structure of the Page ID:
+// |---32 bits--|--16 bits--|--16 bits--|
+// |  File ID   | Page Num  |  Unused  |
 struct PageId {
   // Represents an Invalid ID
   static const uint64_t kInvalidValue = ~uint64_t{0};
 
-  // Structure of the Page ID:
-  // |---32 bits--|--16 bits--|--16 bits--|
-  // |  File ID   | Page Num  |  Unused  |
   uint64_t value;
 
   // Constructors
@@ -24,7 +25,7 @@ struct PageId {
   PageId(int file_id, uint32_t page_num) {
     value = (((uint64_t)file_id) << 32UL) | (((uint64_t)page_num) << 16UL);
   }
-  PageId(uint64_t value) : value(value) {
+  explicit PageId(uint64_t value) : value(value) {
     LOG_IF(FATAL, !IsValid()) << "Invalid value";
   }
 
@@ -33,11 +34,11 @@ struct PageId {
   inline uint32_t GetFileId() const { return value >> 32UL; }
 };
 
-// Record ID - Same as PageId, but uses the 8 LSBs: 
+// Record ID - Same as PageId, but uses the 8 LSBs:
 // |---32 bits--|--16 bits--|--16 bits--|
 struct RID : PageId {
   // Constructors
-  RID(uint64_t v) { value = v;}
+  explicit RID(uint64_t v) { value = v; }
   RID() { value = kInvalidValue; }
   RID(PageId page_id, uint16_t slot_id) { value = page_id.value | slot_id; }
 
@@ -49,18 +50,19 @@ inline bool operator==(const RID &lhs, const RID &rhs) {
   return lhs.value == rhs.value;
 }
 
-inline bool operator!=(const RID &lhs, const RID &rhs) {
-  return !(lhs == rhs);
-}
+inline bool operator!=(const RID &lhs, const RID &rhs) { return !(lhs == rhs); }
 
 struct Transaction {
+  // CHANGE TO SUPORT MULTITHREAD ACCESSS
+  const static uint32_t kStateInProgress = 2;
+  const static uint32_t kStateCommitted = 1;
+  const static uint32_t kStateAborted = 3;
+  const static uint64_t kInvalidTimestamp = ~uint64_t{0};
 
-  //CHANGE TO SUPORT MULTITHREAD ACCESSS
-  
-  // Latch protecting the transaction
+  //  Latch protecting the transaction
   std::mutex t_latch;
 
-  //active transactions latch
+  // active transactions latch
   std::mutex active_tx_latch;
 
   // Timestamp counter
@@ -68,11 +70,6 @@ struct Transaction {
 
   // Active transactions list
   static std::list<Transaction *> active_transactions;
-
-  const static uint32_t kStateCommitted = 1;
-  const static uint32_t kStateInProgress = 2;
-  const static uint32_t kStateAborted = 3;
-  const static uint64_t kInvalidTimestamp = ~uint64_t{0};
 
   // Transaction timestamp. Smaller == older.
   std::atomic<uint64_t> timestamp;
@@ -105,4 +102,4 @@ struct Transaction {
   inline bool IsCommitted() { return state == kStateCommitted; }
   inline bool IsInProgress() { return state == kStateInProgress; }
 };
-}  // namespace yase
+} // namespace yase

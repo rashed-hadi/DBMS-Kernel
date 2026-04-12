@@ -35,9 +35,9 @@ PageId File::AllocatePage() {
   //    pages in the File class; all accesses must go through the buffer manager.
   //    Basically this means to follow the following steps:
   //
-  // 2. The "Page" structure represents a "page frame" in the buffer pool and it 
+  // 2. The "Page" structure represents a "page frame" in the buffer pool and it
   //    can contain either a data page (DataPage) or a directory page (DirectoryPage).
-  //    See the definition of Page in buffer_manager.h for details. See also page.h 
+  //    See the definition of Page in buffer_manager.h for details. See also page.h
   //    for definitions of DataPage and DirectoryPage.
   //
   // 3. A directory page just contains an array of directory entries, each of which
@@ -69,14 +69,14 @@ PageId File::AllocatePage() {
   // 2. Otherwise create a truly new page on disk
   PageId new_pid = BaseFile::CreatePage();
   if (!new_pid.IsValid()) {
-    return PageId(); 
+    return PageId();
   }
 
   // 3. Pin & init the new data page
   auto *bm = BufferManager::Get();
   Page *p = bm->PinPage(new_pid);
   if (!p) {
-    return PageId(); 
+    return PageId();
   }
   {
     DataPage *dp = p->GetDataPage();
