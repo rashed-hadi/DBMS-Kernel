@@ -56,3 +56,23 @@ dkms.conf
 
 # build dir
 build/
+
+# testing dir
+Testing/
+
+# cmake generated files (anywhere in the tree)
+**/cmake_install.cmake
+**/CMakeCache.txt
+**/CTestTestfile.cmake
+**/CMakeFiles/
+**/Makefile
+
+# test binaries and runtime data files
+**/log_file
+**/*_test
+**/*_bench
+**/testfile
+**/testfile.dir
+**/test_file.dir
+**/mytable
+**/mytable.dir

@@ -20,7 +20,6 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Werror -lpthread -DPAGE_SIZE=4096
 
 include_directories(${CMAKE_SOURCE_DIR})
 
-add_subdirectory(Dummy)
 add_subdirectory(Tests)
 add_subdirectory(Storage)
 add_subdirectory(Index)
