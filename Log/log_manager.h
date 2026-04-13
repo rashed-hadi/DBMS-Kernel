@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #pragma once
 
 #include <mutex>
@@ -21,14 +24,16 @@ struct LogRecord {
   uint32_t payload_size;
   char payload[0];
 
-  LogRecord(uint64_t id, Type type, uint32_t payload_size) :
-    id(id), type(type), payload_size(payload_size) {}
+  LogRecord(uint64_t id, Type type, uint32_t payload_size)
+      : id(id), type(type), payload_size(payload_size) {}
 
   // Checksum (record LSN) follows the payload
-  inline uint64_t GetChecksum() { return *(uint64_t *)((char *)payload + payload_size); }
+  inline uint64_t GetChecksum() {
+    return *(uint64_t *)((char *)payload + payload_size);
+  }
 };
 
-// Simple logging facility, recovery not implemented
+// Simple logging facility
 struct LogManager {
   typedef uint64_t LSN;
 
@@ -71,34 +76,28 @@ struct LogManager {
   // @rid: RID of the new record
   // @record: new record
   // @length: size of the data record
-  // Return true/false if the logging operation succeeded/failed
   bool LogInsert(RID rid, const char *record, uint32_t length);
 
   // Log an update operation
   // @rid: RID of the updated record
   // @record: pointer to new record value (i.e., after-image)
   // @length: size of the data record
-  // Return true/false if the logging operation succeeded/failed
   bool LogUpdate(RID rid, const char *record, uint32_t length);
 
   // Log a delete operation
   // @rid: RID of the deleted record
-  // Return true/false if the logging operation succeeded/failed
   bool LogDelete(RID rid);
 
   // Log a commit operation
   // @tid: ID of the committing transaction
-  // Return true/false if the logging operation succeeded/failed
   bool LogCommit(uint64_t tid);
 
   // Log an abort operation
   // @tid: ID of the aborting transaction
-  // Return true/false if the logging operation succeeded/failed
   bool LogAbort(uint64_t tid);
 
   // Write an end log record
   // @tid: ID of the completing transaction
-  // Return true/false if the logging operation succeeded/failed
   bool LogEnd(uint64_t tid);
 
   // Return the durable LSN
@@ -107,8 +106,9 @@ struct LogManager {
   // Return the current LSN
   inline LSN GetCurrentLSN() { return current_lsn; }
 
-  // Flush the log; return true/false if succeeded/failed
+  // Flush the log
   bool Flush();
 };
 
-}  // namespace yase
+} // namespace yase
+
