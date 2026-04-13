@@ -75,10 +75,16 @@ struct LockManager {
   }
 
   // Request to lock a record
+  // @tx: the transaction that is trying to lock a record
+  // @rid: reference to the RID of the record to be locked
+  // @mode: requested lock mode, must be XL or SH
+  // @try_lock: behave like a try lock if true
   bool AcquireLock(Transaction *tx, RID &rid, LockRequest::Mode mode,
                    bool try_lock);
 
   // Release a lock being held by the calling transaction
+  // @tx: the transaction that is trying to release the lock on a record
+  // @rid: reference to the RID of the locked record
   bool ReleaseLock(Transaction *tx, RID &rid);
 
   // Lock table that maps RIDs (RID.value) to lock heads

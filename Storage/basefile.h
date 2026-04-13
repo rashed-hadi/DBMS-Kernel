@@ -16,9 +16,13 @@ struct BaseFile {
   ~BaseFile();
 
   // Write a page to storage
+  // @pid: ID of the page to write
+  // @page: pointer to the page data to flush
   bool FlushPage(PageId pid, void *page);
 
   // Load a page from storage
+  // @pid: ID of the page to load
+  // @out_buf: buffer to load the page into
   bool LoadPage(PageId pid, void *out_buf);
 
   // Create a new page in the file; returns the ID of the new page

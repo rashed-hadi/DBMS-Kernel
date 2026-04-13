@@ -15,15 +15,21 @@ public:
   ~Table() {}
 
   // Insert a record to the table, returns the inserted record's RID
+  // @record: pointer to the record
   RID Insert(const char *record);
 
   // Read a record with a given RID
+  // @rid: RID of the record to be read
+  // @out_buf: memory provided by user to store the read record
   bool Read(RID rid, void *out_buf);
 
   // Delete a record with the given RID
+  // @rid: RID of the record to be deleted
   bool Delete(RID rid);
 
   // Update a record with the given RID, and the new record
+  // @rid: RID of the record to be updated
+  // @record: pointer to the new record value
   bool Update(RID rid, const char *record);
 
   // Return the ID of the underlying File

@@ -20,13 +20,14 @@ struct File : public BaseFile {
   PageId AllocatePage();
 
   // Deallocate an existing page
-  // Returns true/false if the page is deallocated/already deallocated
+  // @pid: ID of the page to be deallocated
   bool DeallocatePage(PageId pid);
 
   // Return a pointer to the dir basefile object
   inline BaseFile *GetDir() { return &dir; }
 
   // Return true if the specified page is allocated (i.e., "exists")
+  // @pid: ID of the page to check
   bool PageExists(PageId pid);
 
   // Try to find a previously-deallocated page, and allocate it

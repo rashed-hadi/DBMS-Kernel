@@ -85,15 +85,19 @@ struct BufferManager {
 
   // Pin a page
   // Returns a page frame containing the pinned page or nullptr
+  // @page_id: PID of page to pin
   Page *PinPage(PageId page_id);
 
   // Unpin a page
+  // page: pointer to page to unpin
   void UnpinPage(Page *page);
 
   // Add the file ID - BaseFile* mappings to support multiple tables
+  // @bf: basefile to register in mapping
   void RegisterFile(BaseFile *bf);
 
   // Buffer manager constructor
+  // @page_count: number of pages in buffer manager
   explicit BufferManager(uint32_t page_count);
   ~BufferManager();
 
