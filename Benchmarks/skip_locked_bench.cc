@@ -236,7 +236,6 @@ int main(int argc, char **argv) {
   yase::LockManager::Uninitialize();
   yase::BufferManager::Uninitialize();
   yase::LogManager::Uninitialize();
-  std::cout << "log manager deinit";
 
   return 0;
 }
