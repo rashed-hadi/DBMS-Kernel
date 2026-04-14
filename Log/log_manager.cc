@@ -174,8 +174,8 @@ bool LogManager::LogCommit(uint64_t tid) {
   uint32_t total_size = sizeof(LogRecord) + sizeof(LSN);
   if (total_size > logbuf_size) {
     log_latch.unlock();
+    return false;
   }
-  return false;
 
   //check if there is enough space in buffer
   if (logbuf_offset + total_size > logbuf_size) {

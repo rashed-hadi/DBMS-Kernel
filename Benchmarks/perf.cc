@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <iomanip>
 #include "perf.h"
 
@@ -5,7 +8,6 @@ namespace yase {
 
 PerformanceTest::PerformanceTest(uint32_t threads, uint32_t seconds) {
   // Initialize environment using passed in parameters and default values
-  // TODO: Your implementation
   this->bench_start_barrier = false;
   this->thread_start_barrier = 0;
   this->shutdown = false;
@@ -26,8 +28,7 @@ void PerformanceTest::Run() {
   // 3. Allow worker threads to go ahead (toggle benchmark start barrier)
   // 4. Sleep for the benchmark duration
   // 5. Issue a 'stop' signal to all threads using the shutdown variable and join all threads
-  //
-  // TODO: Your implementation
+
   //create worker threads and make them wait and yeild so main thread can run
   for (uint32_t i = 0; i < this->nthreads; ++i) {
     //init thread counters
@@ -38,14 +39,14 @@ void PerformanceTest::Run() {
       // Run the benchmark for this thread
       this->WorkerRun(i);
     }));
-  } 
+  }
 
   // Wait for all threads to be ready
   while (thread_start_barrier.load() < nthreads) {
   }
 
-  // once we are here all ready so set start to true
   bench_start_barrier.store(true);
+  // once we are here all ready so set start to true
 
   // sleep main thread for the duration of the benchmark
   std::this_thread::sleep_for(std::chrono::seconds(seconds));
@@ -59,7 +60,7 @@ void PerformanceTest::Run() {
     }
   }
   //clear list of threads
-  workers.clear(); 
+  workers.clear();
 
   // 6. Show stats
   std::cout << "=====================" << std::endl;

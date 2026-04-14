@@ -44,9 +44,7 @@ SkipList::~SkipList() {
   SkipListNode *node = head.next[0];
   while (node != &tail) {
     SkipListNode *next = node->next[0];
-    LOG(ERROR) << "3.1";
     free(node);
-    LOG(ERROR) << "3.2";
     node = next;
   }
 

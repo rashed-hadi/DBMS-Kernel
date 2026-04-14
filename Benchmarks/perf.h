@@ -1,13 +1,16 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
+#include <gflags/gflags.h>
+#include <glog/logging.h>
 #include <iostream>
 #include <thread>
-#include <glog/logging.h>
-#include <gflags/gflags.h>
 
 #include <Index/skiplist.h>
-#include <Storage/buffer_manager.h>
-#include <Storage/table.h>
 #include <Lock/lock_manager.h>
 #include <Log/log_manager.h>
+#include <Storage/buffer_manager.h>
+#include <Storage/table.h>
 
 namespace yase {
 
@@ -39,7 +42,7 @@ struct PerformanceTest {
   // Thread start barrier: a counter of "ready-to-start" threads
   std::atomic<uint32_t> thread_start_barrier;
 
-  // Whether the benchmark should stop and worker threads should shutdown 
+  // Whether the benchmark should stop and worker threads should shutdown
   std::atomic<bool> shutdown;
 
   // List of all worker threads
@@ -52,4 +55,4 @@ struct PerformanceTest {
   uint32_t seconds;
 };
 
-}  // namespace yase
+} // namespace yase
