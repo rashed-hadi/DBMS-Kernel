@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <thread>
 #include <glog/logging.h>
 #include <gtest/gtest.h>
@@ -46,7 +49,7 @@ TEST_F(FileTests, NewFile) {
   ASSERT_NE(file->GetId(), file->GetDir()->GetId());
 }
 
-// Create another file, now should get more IDs allocated
+// Two files opened on the same path should get different file descriptor IDs
 TEST_F(FileTests, ID) {
   NewFile();
   ASSERT_TRUE(file);
@@ -247,6 +250,8 @@ void MultiThreadCreate(yase::File &file) {
   ASSERT_EQ(s.st_size, (kThreads + 1) * kAllocs * PAGE_SIZE);
 }
 
+// Multiple threads concurrently allocate pages; total page count and
+// file size should be consistent
 GTEST_TEST(File, MultiThreadAlloc) {
   yase::BufferManager::Initialize(10);
   yase::File file("testfile", 8);
@@ -281,6 +286,8 @@ void MultiThreadDealloc(yase::File &file) {
   ASSERT_EQ(s.st_size, (kThreads + 1) * kAllocs * PAGE_SIZE);
 }
 
+// After concurrent alloc, multiple threads concurrently deallocate pages;
+// file size stays the same
 GTEST_TEST(File, MultiThreadDealloc) {
   yase::BufferManager::Initialize(10);
   yase::File file("testfile", 8);

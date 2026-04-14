@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <assert.h>
 #include <thread>
 
@@ -10,7 +13,8 @@
 
 namespace yase {
 
-// A single requester for each lock in X mode
+// A single transaction acquires and releases 1000 exclusive locks,
+// verifying queue and mode at each step
 GTEST_TEST(LockManager, SingleRequesterXL) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
@@ -54,7 +58,8 @@ GTEST_TEST(LockManager, SingleRequesterXL) {
   yase::LockManager::Uninitialize();
 }
 
-// A single requester for each lock in S mode
+// A single transaction acquires and releases 1000 shared locks, verifying queue and
+// mode at each step
 GTEST_TEST(LockManager, SingleRequesterSH) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
@@ -98,7 +103,7 @@ GTEST_TEST(LockManager, SingleRequesterSH) {
   yase::LockManager::Uninitialize();
 }
 
-// Multiple readers per lock, should all succeed
+// Ten transactions all acquire a shared lock on the same RID; all should be granted simultaneously
 GTEST_TEST(LockManager, MultipleSH) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
@@ -145,10 +150,11 @@ GTEST_TEST(LockManager, MultipleSH) {
   yase::LockManager::Uninitialize();
 }
 
+// Acquiring the same lock twice by the same transaction should succeed without blocking
 GTEST_TEST(LockManager, AlreadyAcquired) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
-  
+
   Transaction t;
 
   // Fake RID
@@ -165,10 +171,11 @@ GTEST_TEST(LockManager, AlreadyAcquired) {
   LockManager::Uninitialize();
 }
 
+// Releasing an already-released lock should return false
 GTEST_TEST(LockManager, AlreadyReleased) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
-  
+
   Transaction t;
 
   // Fake RID
@@ -189,7 +196,7 @@ GTEST_TEST(LockManager, AlreadyReleased) {
   LockManager::Uninitialize();
 }
 
-// Test FIFO ordering: SH -> XL -> SH
+// T1 holds SH, T2 waits for XL, T3 waits behind T2; verifies locks are granted in FIFO order
 GTEST_TEST(LockManager, FIFO) {
   LockManager::Initialize();
   auto *lockmgr = yase::LockManager::Get();
@@ -287,7 +294,7 @@ GTEST_TEST(LockManager, FIFO) {
   yase::LockManager::Uninitialize();
 }
 
-// Transaction should maintain a list of all acquired locks
+// Verify the transaction's lock list tracks all acquired RIDs in insertion order
 GTEST_TEST(LockManager, TransactionLockList) {
   yase::LockManager::Initialize();
 
@@ -317,7 +324,8 @@ GTEST_TEST(LockManager, TransactionLockList) {
   yase::LockManager::Uninitialize();
 }
 
-// Success commit case
+// Commit should succeed, log the commit, release all locks,
+// and set state to committed
 GTEST_TEST(LockManager, TransactionCommit) {
   yase::LockManager::Initialize();
 
@@ -342,7 +350,7 @@ GTEST_TEST(LockManager, TransactionCommit) {
   LockManager::Uninitialize();
 }
 
-// Active transactions list
+// Transaction should appear in active_transactions while in progress and be removed after commit
 GTEST_TEST(LockManager, ActiveTransactions) {
   yase::LockManager::Initialize();
 
@@ -386,7 +394,7 @@ GTEST_TEST(LockManager, ActiveTransactions) {
   LockManager::Uninitialize();
 }
 
-// Testing deadlock
+// Wait-Die: younger transaction (T2) aborts when it cannot acquire a lock held by older T1
 GTEST_TEST(LockManager, DeadlockWaitDie) {
   yase::LockManager::Initialize();
 

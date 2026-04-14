@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <fcntl.h>
 #include <thread>
 #include <glog/logging.h>
@@ -30,7 +33,7 @@ class BaseFileTests : public ::testing::Test {
   }
 };
 
-// Creation test to check empty file parameters
+// Each new BaseFile should get a unique file descriptor greater than the previous one
 TEST_F(BaseFileTests, NewBaseFileID) {
   NewBaseFile();
   ASSERT_TRUE(bfile);
@@ -89,7 +92,7 @@ void AccessFile(yase::BaseFile *bf, uint32_t npages) {
   free(p);
 }
 
-// Load a page from a new empty file, should fail
+// Loading a page from an empty file should fail since no pages have been created yet
 TEST_F(BaseFileTests, LoadEmpty) {
   NewBaseFile();
 
@@ -100,14 +103,14 @@ TEST_F(BaseFileTests, LoadEmpty) {
   ASSERT_FALSE(success);
 }
 
-// Create a page in a new file
+// CreatePage on a new file should return a valid PageId
 TEST_F(BaseFileTests, CreatePage) {
   NewBaseFile();
   yase::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 }
 
-// Single-threaded test with a single file
+// Create, write, and read back 10 pages on a single thread; verify file size matches
 TEST_F(BaseFileTests, SingleThreadAccess) {
   static const uint32_t kPages = 10;
 
@@ -122,13 +125,13 @@ TEST_F(BaseFileTests, SingleThreadAccess) {
 }
 
 //thread helper function
-void thread_access(uint32_t num_pages, yase::BaseFile *bf){
+void thread_access(uint32_t num_pages, yase::BaseFile *bf) {
   AccessFile(bf, num_pages);
 }
 
-// Multi-threaded test of BaseFile
+// Four threads each create and access 10 pages concurrently;
+// total file size should reflect all writes
 TEST_F(BaseFileTests, MultiThreadAccess) {
-  // Your code here
 
   //set num of pages and threads
   static const uint32_t kPages = 10;
@@ -141,12 +144,12 @@ TEST_F(BaseFileTests, MultiThreadAccess) {
   std::vector<std::thread> threads;
 
   //create threads
-  for (uint32_t i = 0; i < kThreads; i++){
+  for (uint32_t i = 0; i < kThreads; i++) {
     threads.push_back(std::thread(thread_access, kPages, bfile));
   }
 
   //join threads
-  for (uint32_t i = 0; i < kThreads; i++){
+  for (uint32_t i = 0; i < kThreads; i++) {
     threads[i].join();
   }
 

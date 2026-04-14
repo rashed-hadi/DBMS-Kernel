@@ -1,3 +1,5 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
 #include <assert.h>
 #include <iostream>

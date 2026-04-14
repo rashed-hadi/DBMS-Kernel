@@ -73,8 +73,6 @@ struct Transaction {
   std::atomic<uint64_t> timestamp;
 
   // List of the RID of records which the transaction currently locked.
-  // Other implementations may maintain a list of LockRequest references;
-  // for this project we use RIDs.
   std::list<RID> locks;
 
   // State of the transaction, must be one of the kState* values

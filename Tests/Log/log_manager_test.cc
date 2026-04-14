@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <fcntl.h>
 #include <assert.h>
 #include <iostream>
@@ -15,6 +18,7 @@ static thread_local char tls_rec_arena[kMaxRecordSize];
 
 namespace yase {
 
+// Verify log manager initializes with zero LSNs, empty buffer, and an empty log file on disk
 GTEST_TEST(LogManager, Init) {
   yase::LogManager::Initialize("log_file", 1);
   auto *log = yase::LogManager::Get();
@@ -35,6 +39,7 @@ GTEST_TEST(LogManager, Init) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// LogInsert should write a correctly formatted insert record with the right type, payload, and LSN
 GTEST_TEST(LogManager, Insert) {
   static const uint32_t kRecordSize = 128;
 
@@ -54,13 +59,15 @@ GTEST_TEST(LogManager, Insert) {
   ASSERT_EQ(rec->id, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ((uint64_t)log->current_lsn, log->logbuf_offset);
-  ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN), log->logbuf_offset);
+  ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN),
+            log->logbuf_offset);
 
   yase::LogManager::Uninitialize();
   int ret = system("rm -rf log_file");
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// LogUpdate should write a correctly formatted update record with the right type, payload, and LSN
 GTEST_TEST(LogManager, Update) {
   static const uint32_t kRecordSize = 128;
 
@@ -80,13 +87,15 @@ GTEST_TEST(LogManager, Update) {
   ASSERT_EQ(rec->id, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ((uint64_t)log->current_lsn, log->logbuf_offset);
-  ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN), log->logbuf_offset);
+  ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN),
+            log->logbuf_offset);
 
   yase::LogManager::Uninitialize();
   int ret = system("rm -rf log_file");
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// LogDelete should write a correctly formatted delete record with zero payload size
 GTEST_TEST(LogManager, Delete) {
   // Small 1KB log buffer
   yase::LogManager::Initialize("log_file", 1);
@@ -108,6 +117,8 @@ GTEST_TEST(LogManager, Delete) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// LogCommit, LogAbort, and LogEnd should each write a correctly formatted
+// record with the right TID
 GTEST_TEST(LogManager, CommitAbortEnd) {
   // Small 1KB log buffer
   yase::LogManager::Initialize("log_file", 1);
@@ -133,13 +144,15 @@ GTEST_TEST(LogManager, CommitAbortEnd) {
   ASSERT_EQ(rec->id, tid1);
   ASSERT_EQ(rec->GetChecksum(), 0);
 
-  rec = (yase::LogRecord *)((char *)rec + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
+  rec = (yase::LogRecord *)((char *)rec + sizeof(yase::LogRecord) +
+         sizeof(yase::LogManager::LSN));
   ASSERT_EQ(rec->type, yase::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->id, tid2);
   ASSERT_EQ(rec->GetChecksum(), sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 
-  rec = (yase::LogRecord *)((char *)rec + (sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN)));
+  rec = (yase::LogRecord *)((char *)rec + (sizeof(yase::LogRecord) +
+         sizeof(yase::LogManager::LSN)));
   ASSERT_EQ(rec->type, yase::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->id, tid3);
@@ -150,6 +163,7 @@ GTEST_TEST(LogManager, CommitAbortEnd) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// Durable LSN stays 0 until Flush is called; after flush it should equal current LSN
 GTEST_TEST(LogManager, InsertOneFlush) {
   static const uint32_t kRecordSize = 128;
 
@@ -176,6 +190,7 @@ GTEST_TEST(LogManager, InsertOneFlush) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// Filling the log buffer should trigger an automatic flush; a final flush syncs any remainder
 GTEST_TEST(LogManager, FlushDuringInsert) {
   static const uint32_t kRecordSize = 128;
 
@@ -197,7 +212,7 @@ GTEST_TEST(LogManager, FlushDuringInsert) {
   bool success = log->LogInsert(rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
-  uint64_t nrecs_on_flush = 1024 * 1024 / 
+  uint64_t nrecs_on_flush = 1024 * 1024 /
     (sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN) + kRecordSize);
   uint64_t size_per_rec = sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN) + kRecordSize;
   ASSERT_EQ(log->GetDurableLSN(), nrecs_on_flush * size_per_rec);
@@ -212,6 +227,7 @@ GTEST_TEST(LogManager, FlushDuringInsert) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// Uninitialize should flush any remaining buffer contents to disk before closing the log file
 GTEST_TEST(LogManager, ExitFlush) {
   yase::LogManager::Initialize("log_file", 1);
   auto *log = yase::LogManager::Get();
@@ -259,6 +275,7 @@ void insert_log(uint32_t thread_id, yase::LogManager *log) {
   }
 }
 
+// Four threads concurrently log insert/update/delete ops; all should succeed and flush correctly
 GTEST_TEST(LogManager, MultiThread) {
   static const uint32_t kThreads = 4;
 
@@ -287,6 +304,7 @@ GTEST_TEST(LogManager, MultiThread) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
+// Calling Commit on a transaction should automatically flush the log, advancing durable LSN
 GTEST_TEST(LogManager, FlushUponCommit) {
   static const uint32_t kRecordSize = 57;
 

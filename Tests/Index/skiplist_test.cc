@@ -1,3 +1,5 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
 
 #include <thread>
 
@@ -40,6 +42,7 @@ TEST_F(SkipListTest, Init) {
   ASSERT_EQ(slist->height, 1);
 }
 
+// NewNode with a level exceeding SKIP_LIST_MAX_LEVEL should return null
 TEST_F(SkipListTest, NewNodeTooHigh) {
   NewSkipList(8, 8);
   uint64_t value = 0xfeedbeef;
@@ -51,6 +54,7 @@ TEST_F(SkipListTest, NewNodeTooHigh) {
   free(node);
 }
 
+// NewNode with a valid level should allocate a node with correct key, payload, and next pointers
 TEST_F(SkipListTest, NewNode) {
   NewSkipList(8, 8);
   uint64_t value = 0xfeedbeef;
@@ -106,6 +110,7 @@ TEST_F(SkipListTest, InsertExisted) {
   ASSERT_FALSE(success);
 }
 
+// Search on an empty list and search for a key that was never inserted should both return false
 TEST_F(SkipListTest, SearchNonExist) {
   NewSkipList(8, 8);
   std::string key("11111111");
@@ -125,6 +130,7 @@ TEST_F(SkipListTest, SearchNonExist) {
   ASSERT_FALSE(found);
 }
 
+// Update on a missing key should fail; after insert, update should change the stored value
 TEST_F(SkipListTest, Update) {
   NewSkipList(8, 8);
   std::string key("11111111");
@@ -187,6 +193,7 @@ TEST_F(SkipListTest, SortedList) {
   ASSERT_EQ(nkeys, kKeys);
 }
 
+// Insert 100 keys, read them all back, then delete odd keys and verify they are gone
 TEST_F(SkipListTest, InsertSearchDelete) {
   NewSkipList(8, 8);
 
@@ -209,7 +216,7 @@ TEST_F(SkipListTest, InsertSearchDelete) {
 
   LOG(INFO) << "Read succeeded";
 
-  // Delete some inserted keys
+   // Delete some inserted keys
   for (uint64_t k = 0; k < kKeys; ++k) {
     if (k % 2) {
       bool success = slist->Delete((const char *)&k);
@@ -222,6 +229,7 @@ TEST_F(SkipListTest, InsertSearchDelete) {
   }
 }
 
+// Scan starting from an existing key should return exactly nkeys results in sorted order
 TEST_F(SkipListTest, ForwardScanInclusive) {
   NewSkipList(8, 8);
 
@@ -251,6 +259,8 @@ TEST_F(SkipListTest, ForwardScanInclusive) {
   }
 }
 
+// Scan starting from a key smaller than all entries, requesting more than list size,
+// should return all keys in sorted order
 TEST_F(SkipListTest, ForwardScanNonInclusive) {
   NewSkipList(8, 8);
 
@@ -263,7 +273,7 @@ TEST_F(SkipListTest, ForwardScanNonInclusive) {
   std::vector<std::pair<char *, char *> > result;
   static const uint32_t nkeys = 30;
 
-  // Non-existant, small start_key, scanning more than the list has: 
+  // Non-existant, small start_key, scanning more than the list has:
   // should return all keys
   uint64_t start_key = 0;
   slist->Scan((const char *)&start_key, nkeys, true, &result);
@@ -363,7 +373,7 @@ TEST_F(SkipListTest, LongKeys) {
       ASSERT_TRUE(found);
       ASSERT_EQ(value, k);
     }
-  };
+  }
 }
 
 }  // namespace yase

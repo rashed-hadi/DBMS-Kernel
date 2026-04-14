@@ -1,3 +1,6 @@
+// DBMS - Database Management System
+// Author - Rashed Hadi
+
 #include <assert.h>
 #include <iostream>
 #include <memory>
@@ -35,7 +38,7 @@ GTEST_TEST(Table, SimpleTableTest) {
   }
 
   // Read back the values inserted, and delete the ones with even slot numbers
-  uint64_t value = 0; 
+  uint64_t value = 0;
   uint32_t deleted = 0;
   for (uint32_t p = 0; p < kDataSize / PAGE_SIZE; ++p) {
     for (uint64_t i = 0; i < max_nrecs_per_page; ++i) {
@@ -43,7 +46,7 @@ GTEST_TEST(Table, SimpleTableTest) {
 
       bool success = table.Read(rid, (void *)&value);
       ASSERT_TRUE(success);
-      ASSERT_EQ(value, i); 
+      ASSERT_EQ(value, i);
 
       if (i % 2 == 0) {
         success = table.Delete(rid);

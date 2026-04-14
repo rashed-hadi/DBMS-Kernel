@@ -1,3 +1,6 @@
+# DBMS - Database Management System
+# Author - Rashed Hadi
+
 add_executable(skiplist_test skiplist_test.cc )
 target_link_libraries(skiplist_test gtest glog gflags gtest_main table indexmanager buffermanager pthread)
 add_test(NAME skiplist_test COMMAND skiplist_test)
