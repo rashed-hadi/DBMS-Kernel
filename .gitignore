@@ -57,6 +57,9 @@ dkms.conf
 # debug information files
 *.dwo
 
+# macOS metadata
+.DS_Store
+
 # build dir
 build/
 
