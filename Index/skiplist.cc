@@ -125,6 +125,7 @@ bool SkipList::Insert(const char *key, const char *payload) {
   }
 
   // Unlock after updating height
+  uint32_t current_height = height;
   pthread_mutex_unlock(&height_mutex);
 
   // Acquire appropriate locks for each level
@@ -138,7 +139,7 @@ bool SkipList::Insert(const char *key, const char *payload) {
   }
 
   // Traverse from the highest level to the lowest level
-  for (int i = height - 1; i >= 0; i--) {
+  for (int i = current_height - 1; i >= 0; i--) {
     while (node->next[i] != &tail && memcmp(node->next[i]->GetKey(), key, key_size) < 0) {
       node = node->next[i];
     }
