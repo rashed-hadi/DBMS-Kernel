@@ -511,6 +511,48 @@ TEST_F(SkipListTest, ScanNullKey) {
   }
 }
 
+// Scan on an empty list should return zero results
+TEST_F(SkipListTest, ScanEmptyList) {
+  NewSkipList(8, 8);
+
+  std::vector<std::pair<char *, char *>> result;
+  uint64_t start_key = 1;
+  slist->Scan((const char *)&start_key, 10, true, &result);
+  ASSERT_EQ(result.size(), 0UL);
+}
+
+// Scan requesting zero keys should return zero results
+TEST_F(SkipListTest, ScanZeroKeys) {
+  NewSkipList(8, 8);
+
+  static const uint64_t kKeys = 50;
+  for (uint64_t i = 1; i <= kKeys; ++i) {
+    bool success = slist->Insert((const char *)&i, (char *)&i);
+    ASSERT_TRUE(success);
+  }
+
+  std::vector<std::pair<char *, char *>> result;
+  uint64_t start_key = 1;
+  slist->Scan((const char *)&start_key, 0, true, &result);
+  ASSERT_EQ(result.size(), 0UL);
+}
+
+// Scan with a start key larger than every key in the list should return zero results
+TEST_F(SkipListTest, ScanPastEnd) {
+  NewSkipList(8, 8);
+
+  static const uint64_t kKeys = 50;
+  for (uint64_t i = 1; i <= kKeys; ++i) {
+    bool success = slist->Insert((const char *)&i, (char *)&i);
+    ASSERT_TRUE(success);
+  }
+
+  std::vector<std::pair<char *, char *>> result;
+  uint64_t start_key = kKeys + 1;
+  slist->Scan((const char *)&start_key, 10, true, &result);
+  ASSERT_EQ(result.size(), 0UL);
+}
+
 // Scanner threads issue repeated Scans while inserters, updaters, and deleters run
 // concurrently; every scan batch must be strictly sorted and level-0 must be intact after
 TEST_F(SkipListTest, ConcurrentScan) {
