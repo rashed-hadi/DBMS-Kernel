@@ -82,3 +82,6 @@ Testing/
 **/test_file.dir
 **/mytable
 **/mytable.dir
+
+# claude files
+CLAUDE.md
