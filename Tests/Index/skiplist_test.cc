@@ -83,6 +83,33 @@ TEST_F(SkipListTest, NewNode) {
   free(node);
 }
 
+// Null key passed to Insert, Search, Delete, Update, and NewNode should all be rejected
+TEST_F(SkipListTest, GuardsCheck) {
+  NewSkipList(8, 8);
+  uint64_t value = 0xfeedbeef;
+
+  // Insert with null key should fail
+  bool success = slist->Insert(nullptr, (char *)&value);
+  ASSERT_FALSE(success);
+
+  // Search with null key should fail
+  uint64_t out = 0;
+  bool found = slist->Search(nullptr, (char *)&out);
+  ASSERT_FALSE(found);
+
+  // Delete with null key should fail
+  success = slist->Delete(nullptr);
+  ASSERT_FALSE(success);
+
+  // Update with null key should fail
+  success = slist->Update(nullptr, (char *)&value);
+  ASSERT_FALSE(success);
+
+  // NewNode with null key should fail
+  SkipListNode *node = slist->NewNode(4, nullptr, (char *)&value);
+  ASSERT_FALSE(node);
+}
+
 // Insert one key
 TEST_F(SkipListTest, SingleInsertSearch) {
   NewSkipList(8, 8);
