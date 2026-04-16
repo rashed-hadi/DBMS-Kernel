@@ -336,16 +336,17 @@ bool SkipList::Delete(const char *key) {
 
 void SkipList::Scan(const char *start_key, uint32_t nkeys, bool inclusive,
                     std::vector<std::pair<char *, char *>> *out_records) {
+  //lock
+  for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
+    pthread_rwlock_rdlock(&latches[i]);
+  }
+
   SkipListNode *node = &head;
 
   // check if invalid start key, so scan from beginning of skiplist
   if (start_key == nullptr) {
     node = head.next[0];
   } else {
-    //lock
-    for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
-      pthread_rwlock_rdlock(&latches[i]);
-    }
     // Find the starting node
     for (int i = height - 1; i >= 0; i--) {
       // finding correct position
@@ -353,11 +354,6 @@ void SkipList::Scan(const char *start_key, uint32_t nkeys, bool inclusive,
              memcmp(node->next[i]->GetKey(), start_key, key_size) < 0) {
         node = node->next[i];
       }
-    }
-
-    // Release all locks
-    for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
-      pthread_rwlock_unlock(&latches[i]);
     }
 
     // Move to level 0 where the scan starts
@@ -369,8 +365,10 @@ void SkipList::Scan(const char *start_key, uint32_t nkeys, bool inclusive,
     }
   }
 
-  // Lock level 0 only during the critical section
-  pthread_rwlock_rdlock(&latches[0]);
+  // Release all locks, only keep level 0 locked
+  for (uint32_t i = 1; i < SKIP_LIST_MAX_LEVEL; i++) {
+    pthread_rwlock_unlock(&latches[i]);
+  }
 
   // found correct place to start scan
   while (node != &tail && nkeys > 0) {
