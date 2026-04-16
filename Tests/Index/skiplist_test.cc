@@ -33,6 +33,10 @@ class SkipListTest : public ::testing::Test {
   }
 };
 
+// --------------
+// Initialization
+// --------------
+
 // Empty list with pointers properly set up
 TEST_F(SkipListTest, Init) {
   NewSkipList(8, 8);
@@ -44,6 +48,10 @@ TEST_F(SkipListTest, Init) {
   }
   ASSERT_EQ(slist->height, 1);
 }
+
+// -------
+// NewNode
+// -------
 
 // NewNode with a level exceeding SKIP_LIST_MAX_LEVEL should return null
 TEST_F(SkipListTest, NewNodeTooHigh) {
@@ -83,6 +91,10 @@ TEST_F(SkipListTest, NewNode) {
   free(node);
 }
 
+// ------
+// Guards
+// ------
+
 // Null key passed to Insert, Search, Delete, Update, and NewNode should all be rejected
 TEST_F(SkipListTest, GuardsCheck) {
   NewSkipList(8, 8);
@@ -109,6 +121,10 @@ TEST_F(SkipListTest, GuardsCheck) {
   SkipListNode *node = slist->NewNode(4, nullptr, (char *)&value);
   ASSERT_FALSE(node);
 }
+
+// ---------------
+// Insert / Search
+// ---------------
 
 // Insert one key
 TEST_F(SkipListTest, SingleInsertSearch) {
@@ -160,6 +176,10 @@ TEST_F(SkipListTest, SearchNonExist) {
   ASSERT_FALSE(found);
 }
 
+// ------
+// Update
+// ------
+
 // Update on a missing key should fail; after insert, update should change the stored value
 TEST_F(SkipListTest, Update) {
   NewSkipList(8, 8);
@@ -189,6 +209,20 @@ TEST_F(SkipListTest, Update) {
   ASSERT_EQ(value2, value22);
 }
 
+// ------
+// Delete
+// ------
+
+// Delete on empty list
+TEST_F(SkipListTest, DeleteEmpty) {
+  NewSkipList(8, 8);
+  std::string key1("11111111");
+
+  // Should fail list empty
+  bool success = slist->Delete(key1.c_str());
+  ASSERT_FALSE(success);
+}
+
 // Delete keys and verify gone; deleting a non-existent key should return false
 TEST_F(SkipListTest, Delete) {
   NewSkipList(8, 8);
@@ -212,16 +246,6 @@ TEST_F(SkipListTest, Delete) {
 
   bool found = slist->Search(key1.c_str(), (char *)&value_out);
   ASSERT_FALSE(found);
-}
-
-// Delete on empty list
-TEST_F(SkipListTest, DeleteEmpty) {
-  NewSkipList(8, 8);
-  std::string key1("11111111");
-
-  // Should fail list empty
-  bool success = slist->Delete(key1.c_str());
-  ASSERT_FALSE(success);
 }
 
 // Delete and reinsert the same key; the key should be findable again after reinsertion
@@ -253,7 +277,6 @@ TEST_F(SkipListTest, DeleteReinsert) {
   ASSERT_TRUE(found);
   ASSERT_EQ(value2, value1);
 }
-
 
 // Inserting many keys raises height above 1; deleting all of them should shrink height back to 1
 TEST_F(SkipListTest, DeleteShrink) {
@@ -307,6 +330,10 @@ TEST_F(SkipListTest, DeleteReset) {
   ASSERT_EQ(slist->height, 1);
 }
 
+// ----------------------
+// Structural integrity
+// ----------------------
+
 // Check all nodes are sorted
 TEST_F(SkipListTest, SortedList) {
   NewSkipList(8, 8);
@@ -340,6 +367,10 @@ TEST_F(SkipListTest, SortedList) {
   ASSERT_EQ(slist->tail.next[0], nullptr);
   ASSERT_EQ(nkeys, kKeys);
 }
+
+// -----------------------
+// Mixed single-threaded
+// -----------------------
 
 // Insert 100 keys, read them all back, then delete odd keys and verify they are gone
 TEST_F(SkipListTest, InsertSearchDelete) {
@@ -376,6 +407,10 @@ TEST_F(SkipListTest, InsertSearchDelete) {
     }
   }
 }
+
+// ----
+// Scan
+// ----
 
 // Scan starting from an existing key should return exactly nkeys results in sorted order
 TEST_F(SkipListTest, ForwardScanInclusive) {
@@ -553,6 +588,45 @@ TEST_F(SkipListTest, ScanPastEnd) {
   ASSERT_EQ(result.size(), 0UL);
 }
 
+// -----------
+// Concurrency
+// -----------
+
+void DeletePartition(uint32_t thread_id, uint32_t num_threads,
+                     uint32_t keys_per_thread, SkipList *slist) {
+  for (uint64_t k = 0; k < keys_per_thread; ++k) {
+    uint64_t key = k * num_threads + thread_id;
+    bool success = slist->Delete((const char *)&key);
+    ASSERT_TRUE(success);
+  }
+}
+
+void UpdatePartition(uint32_t thread_id, uint32_t num_threads,
+                     uint32_t keys_per_thread, SkipList *slist) {
+  for (uint64_t k = 0; k < keys_per_thread; ++k) {
+    uint64_t key = k * num_threads + thread_id;
+    uint64_t new_value = key + 1000;
+    bool success = slist->Update((const char *)&key, (const char *)&new_value);
+    ASSERT_TRUE(success);
+  }
+}
+
+void InsertSearch(uint32_t thread_id, yase::SkipList *slist) {
+  static const uint64_t kKeys = 100;
+  for (uint64_t k = 0; k < kKeys; ++k) {
+    uint64_t key = k;
+    key = k * 4 + thread_id;
+    bool success = slist->Insert((char *)&key, (char *)&key);
+    ASSERT_TRUE(success);
+
+    // Issue a search for non-existant key
+    key = 400 + k;
+    uint64_t value = 0;
+    bool found = slist->Search((char *)&key, (char *)&value);
+    ASSERT_FALSE(found);
+  }
+}
+
 // Scanner threads issue repeated Scans while inserters, updaters, and deleters run
 // concurrently; every scan batch must be strictly sorted and level-0 must be intact after
 TEST_F(SkipListTest, ConcurrentScan) {
@@ -637,41 +711,6 @@ TEST_F(SkipListTest, ConcurrentScan) {
     prev_key = *(uint64_t *)curr->GetKey();
     first = false;
     curr = curr->next[0];
-  }
-}
-
-void DeletePartition(uint32_t thread_id, uint32_t num_threads,
-                     uint32_t keys_per_thread, SkipList *slist) {
-  for (uint64_t k = 0; k < keys_per_thread; ++k) {
-    uint64_t key = k * num_threads + thread_id;
-    bool success = slist->Delete((const char *)&key);
-    ASSERT_TRUE(success);
-  }
-}
-
-void UpdatePartition(uint32_t thread_id, uint32_t num_threads,
-                     uint32_t keys_per_thread, SkipList *slist) {
-  for (uint64_t k = 0; k < keys_per_thread; ++k) {
-    uint64_t key = k * num_threads + thread_id;
-    uint64_t new_value = key + 1000;
-    bool success = slist->Update((const char *)&key, (const char *)&new_value);
-    ASSERT_TRUE(success);
-  }
-}
-
-void InsertSearch(uint32_t thread_id, yase::SkipList *slist) {
-  static const uint64_t kKeys = 100;
-  for (uint64_t k = 0; k < kKeys; ++k) {
-    uint64_t key = k;
-    key = k * 4 + thread_id;
-    bool success = slist->Insert((char *)&key, (char *)&key);
-    ASSERT_TRUE(success);
-
-    // Issue a search for non-existant key
-    key = 400 + k;
-    uint64_t value = 0;
-    bool found = slist->Search((char *)&key, (char *)&value);
-    ASSERT_FALSE(found);
   }
 }
 
@@ -874,7 +913,6 @@ TEST_F(SkipListTest, ConcurrentOperations) {
     ASSERT_EQ(value, key);
   }
 }
-
 
 // All four operation types race on the same key range simultaneously;
 // the level-0 list must remain strictly sorted after all threads complete
