@@ -200,19 +200,24 @@ bool SkipList::Search(const char *key, char *out_payload) {
     }
   }
 
-  // Release all locks
-  for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
-    pthread_rwlock_unlock(&latches[i]);
-  }
-
   // Move to the next node at level 0
   node = node->next[0];
 
   // Check if we found the key
   if (node != &tail && memcmp(node->GetKey(), key, key_size) == 0) {
     memcpy(out_payload, node->GetPayload(), payload_size);
+    // Release all locks
+    for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
+      pthread_rwlock_unlock(&latches[i]);
+    }
     return true;
   }
+
+  // Release all locks
+  for (uint32_t i = 0; i < SKIP_LIST_MAX_LEVEL; i++) {
+    pthread_rwlock_unlock(&latches[i]);
+  }
+
   return false;
 }
 
