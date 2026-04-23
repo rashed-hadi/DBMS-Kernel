@@ -1,0 +1,208 @@
+==========================
+YASE Test Coverage Summary
+==========================
+
+This file contains a summary of the testing conduction on each function of this project. The function is just to allow the author to track what has been covered.
+
+----------------------------------------
+SkipList  (Tests/Index/skiplist_test.cc)
+----------------------------------------
+
+Initialization
+  Init
+    - Verifies key_size is set correctly
+    - Verifies all head.next[i] point to tail and all tail.next[i] are null
+    - Verifies height starts at 1
+
+NewNode
+  NewNodeTooHigh
+    - Passing a level > SKIP_LIST_MAX_LEVEL returns null; no allocation occurs
+  NewNode
+    - Valid level allocates a node with correct nlevels, key, and payload
+    - All next[] pointers are initialized to null
+
+Guards
+  GuardsCheck
+    - Insert(nullptr, ...) returns false
+    - Search(nullptr, ...) returns false
+    - Delete(nullptr) returns false
+    - Update(nullptr, ...) returns false
+    - NewNode(..., nullptr, ...) returns false
+
+Insert / Search
+  SingleInsertSearch
+    - Single insert succeeds; search retrieves the exact value back
+  InsertExisted
+    - Inserting a duplicate key returns false; original entry is preserved
+  SearchNonExist
+    - Search on an empty list returns false
+    - Search for a key that was never inserted returns false
+
+Update
+  Update
+    - Update on a key that does not exist returns false
+    - Update on an existing key succeeds and the new value is readable via Search
+
+Delete
+  DeleteEmpty
+    - Delete on an empty list returns false
+  Delete
+    - Delete on a key that does not exist returns false
+    - Delete on an existing key succeeds; subsequent Search returns false
+  DeleteReinsert
+    - Key can be deleted and then reinserted; the reinserted value is findable
+  DeleteShrink
+    - After 1000 inserts height grows above 1
+    - After deleting all keys height returns to 1 and head.next[0] points to tail
+  DeleteReset
+    - After inserting and deleting 1000 keys the list is structurally identical
+      to a freshly constructed list (all next[] pointers and height reset)
+
+Structural Integrity
+  SortedList
+    - After 1024 inserts every node on level-0 is strictly less than its successor
+    - Exactly kKeys nodes are present; tail.next[0] is null
+
+Mixed Single-Threaded
+  InsertSearchDelete
+    - Insert 100 keys, search all back, delete odd-indexed keys and confirm
+      each deleted key is no longer findable
+
+Scan
+  ForwardScanInclusive
+    - Scan with inclusive=true from an existing key returns exactly nkeys results
+    - All results are in strictly ascending order
+  ForwardScanExclusive
+    - Scan with inclusive=false skips the start key; first result is the next key
+    - All results are in strictly ascending order
+  ForwardScanOverask
+    - Requesting more keys than exist returns only the available keys (no crash,
+      no padding)
+    - Results are in strictly ascending order
+  ScanNullKey
+    - Null start key begins the scan from the first node in the list
+    - Returns exactly nkeys results starting from the smallest key
+    - Results are in strictly ascending order
+  ScanEmptyList
+    - Scan on an empty list returns zero results
+  ScanZeroKeys
+    - Scan with nkeys=0 returns zero results regardless of list contents
+  ScanPastEnd
+    - Scan with a start key larger than all entries returns zero results
+
+Concurrency
+  ConcurrentScan
+    - 2 inserter, 2 deleter, 2 updater, and 2 scanner threads run simultaneously
+    - Every scan batch observed by readers is strictly sorted
+    - Level-0 is structurally intact (strictly sorted) after all threads complete
+  ConcurrentInsertSearch
+    - 4 threads each insert 100 non-overlapping keys while concurrently searching
+      for keys that do not exist; all inserts succeed, all searches return false
+  ConcurrentDelete
+    - 4 threads each delete their own non-overlapping partition of pre-inserted keys
+    - All deletes succeed; all keys are gone after join
+  ConcurrentUpdate
+    - 4 threads each update their own non-overlapping partition to value = key+1000
+    - All updates succeed; all keys hold the expected updated value after join
+  ConcurrentOperations
+    - 4 threads run insert / delete / update / search on separate key ranges
+      simultaneously; post-join state of each range matches the owning thread's
+      intended outcome
+  ConcurrentMixedContention
+    - 8 threads (2 per op type) race insert, delete, update, and search on the
+      same 10000-key range simultaneously
+    - Level-0 remains strictly sorted after all threads complete
+  ConcurrentDeleteContention
+    - 4 threads all try to delete the same 10000 keys; exactly one delete per
+      key succeeds; all keys are gone after join
+  ConcurrentInsertContention
+    - 4 threads all try to insert the same 10000 keys; exactly one insert per
+      key succeeds; all keys are present after join
+  ConcurrentUpdateContention
+    - 4 threads all update the same 10000 keys to thread-specific values; every
+      key holds a value attributable to one of the threads after join
+  LongKeys
+    - 4 threads insert 100 keys each using 20-byte keys with thread ID embedded
+      in the high bytes; all keys are searchable and return the correct value
+
+------------------------------------------
+BaseFile  (Tests/Storage/basefile_test.cc)
+------------------------------------------
+
+Construction
+  NewBaseFileID
+    - File descriptor is valid (> 0) after construction
+    - Two consecutive BaseFiles on the same name get unique, increasing fds
+  InitPageCount
+    - page_count is 0 immediately after construction
+  InitSize
+    - On-disk file size is 0 immediately after construction (O_TRUNC behaviour)
+
+CreatePage
+  CreatePage
+    - Single CreatePage on a new file returns a valid PageId
+  CreatePageFileId
+    - The file ID embedded in the returned PageId matches the BaseFile's fd
+  CreatePageSequential
+    - First CreatePage returns page number 0; each subsequent call returns the
+      next sequential number with no gaps
+  CreatePageCountIncrement
+    - GetPageCount equals i before the i-th CreatePage and i+1 immediately after;
+      verified on every iteration for 5 pages
+  CreatePageZeroed
+    - Buffer pre-filled with 0xFF; LoadPage on a freshly created page returns
+      all-zeros confirming CreatePage zero-initializes the slot
+
+FlushPage
+  FlushInvalidPid
+    - FlushPage with a default-constructed (invalid) PageId returns false
+  FlushNullPage
+    - FlushPage with a null page pointer returns false
+  FlushOverwrite
+    - Flush pattern 0xAA, verify via LoadPage, flush pattern 0xBB to same page,
+      verify LoadPage now returns 0xBB and not 0xAA
+  FlushIsolation
+    - Write 0xAA to page 0 and 0xBB to page 1; LoadPage on each returns only
+      its own pattern confirming no cross-page contamination
+  FlushSmallBuffer
+    - Skipped: FlushPage has no buffer-size parameter; documents the missing
+      guard until the API is extended
+
+LoadPage
+  LoadEmpty
+    - LoadPage on a file with no pages returns false
+  LoadNullBuf
+    - LoadPage with a null out_buf pointer returns false
+  LoadInvalidPid
+    - LoadPage with a default-constructed (invalid) PageId returns false;
+      a buffer pre-filled with 0xAA is unchanged after the call
+  LoadFreshPage
+    - LoadPage on a freshly created page (never explicitly flushed) succeeds and
+      returns all-zeros
+
+Single-Threaded
+  SingleThreadAccess
+    - 10 pages created, each flushed with a sequential pattern and loaded back;
+      every byte verified; final file size equals 10 * PAGE_SIZE
+
+Concurrency
+  MultiThreadAccess
+    - 4 threads each create and access 10 pages concurrently; final file size
+      equals 4 * 10 * PAGE_SIZE confirming no lost writes
+  ConcurrentCreateUniqueIds
+    - 4 threads each call CreatePage 50 times concurrently; all 200 returned
+      page numbers are collected into a set and verified to be unique
+  ConcurrentPageCount
+    - 4 threads each call CreatePage 50 times concurrently; GetPageCount after
+      join equals exactly 200 confirming no lost counter increments
+  ConcurrentFlushIsolation
+    - 4 threads each flush a unique fill byte to their own pre-created page
+      concurrently; after join every page loads back only its owner's pattern
+  ConcurrentFlushSamePage
+    - 4 threads writing 0xAA and 4 threads writing 0xBB each flush the same
+      page 100 times concurrently (800 total writes); the final loaded content
+      must be entirely 0xAA or entirely 0xBB — no torn interleaving
+  ConcurrentReadWrite
+    - 1 writer flushes 0xAA 200 times while 6 readers each load the same page
+      100 times; every read result must be all-zeros (pre-write) or all-0xAA
+      (post-write) — any partial result is flagged as a torn read
