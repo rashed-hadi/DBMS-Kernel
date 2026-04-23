@@ -53,6 +53,11 @@ bool BaseFile::FlushPage(PageId pid, void *page) {
     return false;
   }
 
+  // null page check
+  if (!page) {
+    return false;
+  }
+
   //lock file
   file_lock.lock();
 
@@ -87,6 +92,11 @@ bool BaseFile::FlushPage(PageId pid, void *page) {
 bool BaseFile::LoadPage(PageId pid, void *out_buf) {
   //check if pid is valid
   if (!pid.IsValid()) {
+    return false;
+  }
+
+  // out buf null check
+  if (!out_buf) {
     return false;
   }
 

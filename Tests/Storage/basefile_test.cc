@@ -139,6 +139,15 @@ TEST_F(BaseFileTests, FlushInvalidPid) {
   ASSERT_FALSE(success);
 }
 
+// FlushPage with a null page pointer must return false without touching the file
+TEST_F(BaseFileTests, FlushNullPage) {
+  NewBaseFile();
+  yase::PageId pid = bfile->CreatePage();
+  ASSERT_TRUE(pid.IsValid());
+  bool success = bfile->FlushPage(pid, nullptr);
+  ASSERT_FALSE(success);
+}
+
 // Flushing a second, different pattern to an already-written page must fully
 // overwrite it; LoadPage afterwards must return the new pattern, not the old one
 TEST_F(BaseFileTests, FlushOverwrite) {
@@ -231,6 +240,15 @@ TEST_F(BaseFileTests, LoadEmpty) {
   ASSERT_NE(p, nullptr);
   bool success = bfile->LoadPage(yase::PageId(0), p);
   free(p);
+  ASSERT_FALSE(success);
+}
+
+// LoadPage with a null out_buf must return false without crashing
+TEST_F(BaseFileTests, LoadNullBuf) {
+  NewBaseFile();
+  yase::PageId pid = bfile->CreatePage();
+  ASSERT_TRUE(pid.IsValid());
+  bool success = bfile->LoadPage(pid, nullptr);
   ASSERT_FALSE(success);
 }
 
