@@ -206,3 +206,99 @@ Concurrency
     - 1 writer flushes 0xAA 200 times while 6 readers each load the same page
       100 times; every read result must be all-zeros (pre-write) or all-0xAA
       (post-write) — any partial result is flagged as a torn read
+
+--------------------------------------
+File  (Tests/Storage/file_test.cc)
+--------------------------------------
+
+Construction
+  NewFile
+    - Data and dir BaseFiles get unique, non-equal file descriptors
+  ID
+    - Two consecutive File objects on the same name get different fd values
+  FileName
+    - Constructor creates a physical ".dir" file alongside the data file
+  InitRecordSize
+    - record_size is stored correctly on the File object after construction
+  InitPageCount
+    - Both data and dir page counts are 0 immediately after construction
+
+AllocatePage
+  AllocatePage
+    - Single AllocatePage returns a valid pid; data and dir each have one page;
+      the data page has record_count=0 and the correct record_size
+  AllocateMultiple
+    - Multiple sequential AllocatePage calls return strictly increasing page
+      numbers with no gaps; final page count equals the number of allocations
+  AllocateDirectoryEntry
+    - After AllocatePage the directory entry has allocated=true, created=true,
+      and free_slots equal to DataPage::GetCapacity(record_size)
+
+DeallocatePage
+  DeallocateDefaultPid
+    - DeallocatePage with a default-constructed (invalid) PageId returns false
+  DeallocateInvalidPage
+    - DeallocatePage with an out-of-range page number or wrong file id returns false
+  DeallocatePageCount
+    - Physical page count is unchanged after dealloc (dealloc is logical only;
+      the raw BaseFile page is not removed)
+  DeallocateTwoSame
+    - DeallocatePage on the same pid twice: first call succeeds, second returns false
+  DeallocatePageExists
+    - After DeallocatePage, PageExists on that pid returns false
+
+PageExists
+  PageExistsInvalidPid
+    - PageExists with a default-constructed (invalid) PageId returns false
+  PageExistsAfterAlloc
+    - PageExists returns true immediately after AllocatePage
+  PageExistsAfterDealloc
+    - PageExists returns false after DeallocatePage
+  PageExistsOutOfRange
+    - PageExists returns false for a page number beyond the allocated range
+
+ScavengePage
+  NewFileNoScavenge
+    - ScavengePage on a fresh file with no pages returns an invalid PageId
+  Scavenge
+    - ScavengePage after allocate+deallocate returns the exact pid that was freed
+  ScavengeAlloc
+    - AllocatePage reuses the scavenged slot instead of creating a new raw page
+  ScavengeAllAllocated
+    - ScavengePage returns invalid when all created pages are currently allocated
+  ScavengeUpdatesExists
+    - After ScavengePage, PageExists on the returned pid returns true
+
+Mixed Operations
+  AllocDeallocPageExists
+    - Full alloc→exists→dealloc→not-exists→scavenge→exists cycle across one page
+  AllocDeallocCycle
+    - Repeated alloc/dealloc cycles do not grow the raw page count; every
+      re-alloc reuses the scavenged slot (raw count stays at 1 after 5 cycles)
+
+Concurrency
+  MultiThreadCreation
+    - 5 threads each create a separate File concurrently; both data and dir
+      files are present on disk for every thread after join
+  MultiThreadAlloc
+    - 5 threads concurrently allocate pages on the same file; total page count
+      and on-disk file size are consistent after join
+  MultiThreadDealloc
+    - After concurrent alloc, 5 threads concurrently deallocate non-overlapping
+      partitions; file size stays the same (dealloc is logical, not physical)
+  ConcurrentAllocPageExists
+    - 4 threads allocate new pages while the main thread checks PageExists on
+      pre-allocated pages; no pre-existing page ever reports false during concurrent alloc
+  ConcurrentAllocDealloc
+    - 4 threads each deallocate their own non-overlapping partition concurrently;
+      all threads access the same dir pages simultaneously; every deallocated
+      page reports PageExists=false after join
+  ConcurrentDeallocContention
+    - 4 threads all call DeallocatePage on the same page simultaneously; exactly
+      one succeeds, the rest return false; PageExists is false after join
+  ConcurrentScavengeContention
+    - 8 threads race ScavengePage on 8 pre-freed pages simultaneously; each
+      freed slot is claimed at most once — no double-claim detected via set check
+  ConcurrentMixedContention
+    - 1 allocator, 2 deallocators, and 1 reader all race on the same page pool
+      simultaneously; post-join every page that reports existing has a valid pid
