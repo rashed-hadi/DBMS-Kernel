@@ -2,7 +2,7 @@
 YASE Test Coverage Summary
 ==========================
 
-This file contains a summary of the testing conduction on each function of this project. The function is just to allow the author to track what has been covered.
+This file contains a summary of the testing conducted on each part of this project.
 
 ----------------------------------------
 SkipList  (Tests/Index/skiplist_test.cc)
@@ -302,3 +302,108 @@ Concurrency
   ConcurrentMixedContention
     - 1 allocator, 2 deallocators, and 1 reader all race on the same page pool
       simultaneously; post-join every page that reports existing has a valid pid
+
+--------------------------------------
+Table  (Tests/Storage/table_test.cc)
+--------------------------------------
+
+Construction
+  InitRecordSize
+    - record_size is stored correctly after construction
+  InitNextFreePid
+    - next_free_pid is valid immediately after construction (constructor pre-allocates one page)
+  InitPageCount
+    - Underlying file has exactly 1 data page after construction
+  InitDirectoryEntry
+    - The pre-allocated page's directory entry has allocated=true, created=true,
+      and free_slots equal to DataPage::GetCapacity(record_size)
+  InitFileOnDisk
+    - Physical data file and .dir file both exist on disk after construction
+
+Insert
+  InsertReturnsValidRID
+    - Single Insert returns a valid RID
+  InsertSlotSequential
+    - First Insert gets slot 0, second gets slot 1; slots are strictly ascending within a page
+  InsertPageNumMatch
+    - RID returned by Insert has the correct page number (matches next_free_pid)
+  InsertReadback
+    - Insert a value then Read it back via the returned RID; value matches exactly
+  InsertFillPage
+    - Inserting exactly GetCapacity() records fills page 0 with slots 0..N-1; no new page created
+  InsertPageOverflow
+    - Inserting one record beyond page capacity allocates a new page;
+      the overflow record has page_num=1 and slot=0
+  InsertDirectoryFreeSlots
+    - After N inserts on a fresh page, the directory entry shows GetCapacity()-N free_slots
+
+Read
+  ReadInvalidRID
+    - Read with a default-constructed (invalid) RID returns false
+  ReadNonExistentPage
+    - Read with a RID pointing to a page number beyond the allocated range returns false
+  ReadDeletedRecord
+    - Read on a slot that was deleted returns false
+  ReadMultipleRecords
+    - Insert N records then Read each back; all values match what was inserted
+
+Delete
+  DeleteInvalidRID
+    - Delete with a default-constructed (invalid) RID returns false
+  DeleteEmptySlot
+    - Delete on a slot that was never occupied returns false
+  DeleteAfterInsert
+    - Insert then Delete the same record returns true
+  DeleteTwice
+    - Deleting the same record twice: first call returns true, second returns false
+  DeleteFreeSlotsUpdate
+    - After Delete, the directory entry free_slots for that page is incremented by 1
+  DeleteReadAfter
+    - After Delete, Read on the same RID returns false
+
+Update
+  UpdateInvalidRID
+    - Update with a default-constructed (invalid) RID returns false
+  UpdateEmptySlot
+    - Update on a slot that was never occupied returns false
+  UpdateAfterInsert
+    - Insert then Update the record; subsequent Read returns the new value
+  UpdateDoesNotAffectOthers
+    - Update record N; Read on record N-1 and N+1 returns their original values unchanged
+
+Mixed Operations
+  SimpleTableTest
+    - Insert full pages, read all records back and delete even-slot records,
+      update odd-slot records and verify readback, then re-insert into freed slots
+  InsertDeleteInsertSlotReuse
+    - Delete a record then insert a new one on the same page; the new insert reuses
+      the freed slot (same slot_id returned)
+  MultiPageInsertRead
+    - Insert across 2 full pages plus some extra records; Read every inserted RID
+      back and verify all values are correct
+
+Concurrency
+  ConcurrentInsert
+    - 4 threads each insert 50 records concurrently; all returned RIDs are valid
+      and no two threads receive the same RID
+  ConcurrentRead
+    - 8 reader threads all Read the same pre-inserted record simultaneously;
+      all reads return true and the correct value
+  ConcurrentDelete
+    - 4 threads each delete their own non-overlapping partition of pre-inserted records
+      concurrently; all deletes succeed; all deleted records are gone after join
+  ConcurrentUpdate
+    - 4 threads each update their own non-overlapping partition concurrently; all updates
+      succeed; after join every record holds the value its owning thread wrote
+  ConcurrentInsertRead
+    - 1 updater and 6 reader threads race on the same record; every read returns
+      either the pre-update or post-update value — no torn (partial) read observed
+  ConcurrentDeleteContention
+    - 4 threads all Delete the same record simultaneously; exactly 1 returns true;
+      the record does not exist after join
+  ConcurrentUpdateContention
+    - 4 threads all Update the same record to thread-specific values simultaneously;
+      after join Read returns a value attributable to exactly one of the threads
+  ConcurrentMixed
+    - Insert/delete/update/read threads all run concurrently on overlapping data;
+      after join every readable record holds a coherent, non-torn value

@@ -26,7 +26,7 @@ RID Table::Insert(const char *record) {
   PageId pid;
 
 // retry loop allows for concurrency
-// pid snapshots next_free_pid at the start of each attempt so we can 
+// pid snapshots next_free_pid at the start of each attempt so we can
 // detect if another thread advanced next_free_pid while we are working
 
 retry:
