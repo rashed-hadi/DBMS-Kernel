@@ -49,9 +49,9 @@ void LoadDataPage(yase::PageId pid, yase::Page *out_page) {
   bm->UnpinPage(p);
 }
 
-// ============
+// ------------
 // Construction
-// ============
+// ------------
 
 // Data and dir BaseFiles get unique, non-equal file descriptors
 TEST_F(FileTests, NewFile) {
@@ -86,9 +86,9 @@ TEST_F(FileTests, InitPageCount) {
   ASSERT_EQ(file->GetDir()->GetPageCount(), 0u);
 }
 
-// ============
+// ------------
 // AllocatePage
-// ============
+// ------------
 
 // Single AllocatePage returns a valid pid; data and dir each have one page;
 // the data page has record_count=0 and the correct record_size
@@ -137,9 +137,9 @@ TEST_F(FileTests, AllocateDirectoryEntry) {
   bm->UnpinPage(dir_page);
 }
 
-// ================
+// --------------
 // DeallocatePage
-// ================
+// --------------
 
 // DeallocatePage with a default-constructed (truly invalid) PageId returns false
 TEST_F(FileTests, DeallocateDefaultPid) {
@@ -186,9 +186,9 @@ TEST_F(FileTests, DeallocatePageExists) {
   ASSERT_FALSE(file->PageExists(pid));
 }
 
-// ==========
+// ----------
 // PageExists
-// ==========
+// ----------
 
 // PageExists with a default-constructed (invalid) PageId returns false
 TEST_F(FileTests, PageExistsInvalidPid) {
@@ -219,9 +219,9 @@ TEST_F(FileTests, PageExistsOutOfRange) {
   ASSERT_FALSE(file->PageExists(pid));
 }
 
-// =============
+// ------------
 // ScavengePage
-// =============
+// ------------
 
 // ScavengePage on a fresh file with no pages returns an invalid PageId
 TEST_F(FileTests, NewFileNoScavenge) {
@@ -269,9 +269,9 @@ TEST_F(FileTests, ScavengeUpdatesExists) {
   ASSERT_TRUE(file->PageExists(spid));
 }
 
-// =================
+// ----------------
 // Mixed Operations
-// =================
+// ----------------
 
 // Full alloc→exists→dealloc→not-exists→scavenge→exists cycle across one page
 TEST_F(FileTests, AllocDeallocPageExists) {
@@ -301,9 +301,9 @@ TEST_F(FileTests, AllocDeallocCycle) {
   ASSERT_EQ(file->GetPageCount(), 1u);
 }
 
-// ===========
+// -----------
 // Concurrency
-// ===========
+// -----------
 
 static const uint32_t kThreads = 5;
 static const uint32_t kAllocs  = 10;
