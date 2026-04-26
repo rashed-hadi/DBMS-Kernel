@@ -19,3 +19,7 @@ add_executable(table_test table_test.cc)
 target_link_libraries(table_test gtest glog gflags buffermanager file table)
 add_test(NAME table_test COMMAND table_test)
 add_custom_target(table_test_custom COMMAND ${CMAKE_CTEST_COMMAND} DEPENDS table_test)
+
+add_executable(page_test page_test.cc)
+target_link_libraries(page_test gtest glog file)
+add_test(NAME page_test COMMAND page_test)
