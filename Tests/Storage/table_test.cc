@@ -29,9 +29,9 @@ class TableTests : public ::testing::Test {
   }
 
   void TearDown() override {
+    yase::BufferManager::Uninitialize();
     delete table;
     table = nullptr;
-    yase::BufferManager::Uninitialize();
     int ret = system(("rm -rf " + table_name + " " + table_name + ".dir").c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
   }
