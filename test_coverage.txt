@@ -407,3 +407,63 @@ Concurrency
   ConcurrentMixed
     - Insert/delete/update/read threads all run concurrently on overlapping data;
       after join every readable record holds a coherent, non-torn value
+
+--------------------------------------
+DataPage  (Tests/Storage/page_test.cc)
+--------------------------------------
+
+Design rationale: DataPage CRUD (Insert/Read/Delete/Update) is exercised end-to-end
+by the Table test suite. These tests target only the lower-level mechanics that a
+Table-level failure cannot isolate.
+
+Because DataPage has no PageId of its own — its Read/Delete/Update methods only read
+the slot portion of a RID — all tests use a shared dummy PageId kTestPid(1,0). Its
+value is (1 << 32), so the lower 16 bits that encode the slot number are always zero,
+and RID(kTestPid, slot).GetSlotId() == slot for any valid slot.
+
+Construction
+  InitDataZeroed
+    - All bytes in data[] are zero on a freshly constructed page
+
+GetCapacity
+  CapacityFormula
+    - Return value matches (PAGE_SIZE - 4) * 8 / (record_size * 8 + 1) exactly
+  CapacityVariesWithRecordSize
+    - Larger record_size produces strictly smaller capacity
+  CapacityMatchesInsertLimit
+    - Inserting exactly GetCapacity() records succeeds; the next insert returns false
+
+Bit Array
+  SlotOccupiedEmpty
+    - All slots report unoccupied on a fresh page
+  SlotOccupiedAfterInsert
+    - Inserted slot reports occupied
+  SlotOccupiedAfterDelete
+    - Deleted slot reports unoccupied
+  BitIsolation
+    - Setting/clearing slot N does not flip the bit of slot N-1 or N+1;
+      tested across the byte boundary (slots 7 and 8 live in different bytes)
+
+Record Count
+  InsertCountIncrement
+    - record_count increments by 1 on each successful insert
+  DeleteCountDecrement
+    - record_count decrements by 1 on each delete
+  UpdateCountUnchanged
+    - record_count does not change after update
+
+Slot Reuse
+  InsertSlotReuse
+    - After deleting slot 0, the next insert reclaims slot 0 not a higher slot
+  UpdateIsolation
+    - Updating slot N does not alter the bytes belonging to adjacent slots
+      (Update writes to data[] with a calculated offset; this is the real
+      isolation risk — Read only copies bytes out and cannot corrupt the page)
+
+Mixed Operations
+  FillDeleteRefill
+    - Fill to capacity, delete all records, fill again; all slots reused and
+      record_count is correct at each stage; one extra insert still fails
+  InsertUpdateDeleteCycle
+    - Insert 5 records, update the middle one, delete the first, verify slot
+      occupancy and record count at each step, then reinsert into the freed slot
