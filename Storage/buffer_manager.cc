@@ -29,8 +29,7 @@ BufferManager::BufferManager(uint32_t page_count) {
     LOG(FATAL) << "Mem For Page Frames Not Allocated";
   }
 
-  // 3. Clear the allocated memory to 0
-  //    iterate over the page frames and clear the data
+  // 3. Clear the allocated memory to 0 iterate over the page frames and clear the data
   for (uint32_t i = 0; i < (page_count); i++) {
     Page *iterator = &this->page_frames[i];
     memset(iterator->page_data, 0, PAGE_SIZE);
