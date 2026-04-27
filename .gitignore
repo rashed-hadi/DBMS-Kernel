@@ -72,6 +72,7 @@ Testing/
 **/CTestTestfile.cmake
 **/CMakeFiles/
 **/Makefile
+compile_commands.json
 
 # test binaries and runtime data files
 **/log_file
