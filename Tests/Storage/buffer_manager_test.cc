@@ -733,11 +733,11 @@ TEST_F(BufferManagerTests, ConcurrentPinDifferentPages) {
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
-// 16 threads each loop 100 times: pin then unpin the same page; after join pin_count == 0,
+// 16 threads each loop 2000 times: pin then unpin the same page; after join pin_count == 0,
 // no underflow, no crash
 TEST_F(BufferManagerTests, ConcurrentPinUnpinSamePage) {
   static const int kThreads = 16;
-  static const int kIters   = 100;
+  static const int kIters   = 2000;
   yase::BaseFile bf("test_con_pin_unpin");
   NewBufferManager();
   bm->RegisterFile(&bf);
@@ -869,15 +869,17 @@ TEST_F(BufferManagerTests, ConcurrentMixedDifferentPages) {
     magics.push_back(0x1111111111111111ULL * (i + 1));
   }
 
-  // each thread pins its own page, writes its magic, marks dirty, then unpins
+  // each thread pins its own page, writes its magic, marks dirty, then unpins — 100 times
   std::vector<std::thread> threads;
   threads.reserve(kThreads);
   for (int i = 0; i < kThreads; ++i) {
     threads.emplace_back([&, i]() {
-      yase::Page *p = bm->PinPage(pids[i]);
-      memcpy(p->page_data, &magics[i], sizeof(magics[i]));
-      p->SetDirty(true);
-      bm->UnpinPage(p);
+      for (int it = 0; it < 100; ++it) {
+        yase::Page *p = bm->PinPage(pids[i]);
+        memcpy(p->page_data, &magics[i], sizeof(magics[i]));
+        p->SetDirty(true);
+        bm->UnpinPage(p);
+      }
     });
   }
   for (auto &t : threads) t.join();
@@ -953,6 +955,162 @@ TEST_F(BufferManagerTests, ConcurrentRegisterAndPin) {
     int ret = system(("rm -rf test_con_reg_pin_" + std::to_string(i)).c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
   }
+}
+
+// Real-world simulation: 6 concurrent users with distinct roles interact with the buffer
+// manager simultaneously across 3 files, forcing eviction, dirty writes, cross-file access,
+// and multi-page pinning.
+TEST_F(BufferManagerTests, ConcurrentRealWorldSimulation) {
+  static const int kPages = 5;
+
+  yase::BaseFile bf_a("test_rw_a");
+  yase::BaseFile bf_b("test_rw_b");
+  yase::BaseFile bf_c("test_rw_c");
+  NewBufferManager();
+  bm->RegisterFile(&bf_a);
+  bm->RegisterFile(&bf_b);
+  bm->RegisterFile(&bf_c);
+
+  // pre-create all 15 pages on disk before any thread starts
+  std::vector<yase::PageId> pids_a, pids_b, pids_c;
+  for (int i = 0; i < kPages; ++i) {
+    pids_a.push_back(bf_a.CreatePage());
+    pids_b.push_back(bf_b.CreatePage());
+    pids_c.push_back(bf_c.CreatePage());
+  }
+
+  // writer's deterministic magic for file_b
+  auto b_magic = [](int pg) -> uint64_t {
+    return (uint64_t)(pg + 1) * 0x1111111111111111ULL;
+  };
+
+  std::vector<std::thread> threads;
+  threads.reserve(6);
+
+  // Thread 0: Sequential Reader
+  // scans all file_a pages 500 times
+  threads.emplace_back([&]() {
+    for (int it = 0; it < 500; ++it) {
+      for (int pg = 0; pg < kPages; ++pg) {
+        yase::Page *p = bm->PinPage(pids_a[pg]);
+        if (p) bm->UnpinPage(p);
+      }
+    }
+  });
+
+  // Thread 1: Writer
+  // writes deterministic magic to each file_b page and marks dirty, 150 full passes
+  threads.emplace_back([&]() {
+    for (int it = 0; it < 150; ++it) {
+      for (int pg = 0; pg < kPages; ++pg) {
+        yase::Page *p = bm->PinPage(pids_b[pg]);
+        if (p) {
+          uint64_t magic = b_magic(pg);
+          memcpy(p->page_data, &magic, sizeof(magic));
+          p->SetDirty(true);
+          bm->UnpinPage(p);
+        }
+      }
+    }
+  });
+
+  // Thread 2: Cross-file Scanner
+  // pins and unpins all 15 pages across all 3 files in order, 100 passes
+  threads.emplace_back([&]() {
+    for (int it = 0; it < 100; ++it) {
+      for (int pg = 0; pg < kPages; ++pg) {
+        yase::Page *pa = bm->PinPage(pids_a[pg]);
+        if (pa) bm->UnpinPage(pa);
+        yase::Page *pb = bm->PinPage(pids_b[pg]);
+        if (pb) bm->UnpinPage(pb);
+        yase::Page *pc = bm->PinPage(pids_c[pg]);
+        if (pc) bm->UnpinPage(pc);
+      }
+    }
+  });
+
+  // Thread 3: Long-holder
+  // pins file_c[4] and holds it for the duration of a work loop
+  threads.emplace_back([&]() {
+    yase::Page *held = bm->PinPage(pids_c[kPages - 1]);
+    for (int work = 0; work < 2000; ++work) {
+      for (int pg = 0; pg < kPages - 1; ++pg) {
+        yase::Page *p = bm->PinPage(pids_c[pg]);
+        if (p) bm->UnpinPage(p);
+      }
+    }
+    if (held) bm->UnpinPage(held);
+  });
+
+  // Thread 4: Multi-page Worker
+  // simultaneously holds one page from each file for 100 iterations
+  threads.emplace_back([&]() {
+    for (int it = 0; it < 100; ++it) {
+      yase::Page *pa = bm->PinPage(pids_a[it % kPages]);
+      yase::Page *pb = bm->PinPage(pids_b[it % kPages]);
+      yase::Page *pc = bm->PinPage(pids_c[it % kPages]);
+      if (pa) bm->UnpinPage(pa);
+      if (pb) bm->UnpinPage(pb);
+      if (pc) bm->UnpinPage(pc);
+    }
+  });
+
+  // Thread 5: Mixed R/W
+  // alternates reading file_a and writing to file_c each iteration
+  threads.emplace_back([&]() {
+    for (int it = 0; it < 500; ++it) {
+      yase::Page *pa = bm->PinPage(pids_a[it % kPages]);
+      if (pa) bm->UnpinPage(pa);
+      yase::Page *pc = bm->PinPage(pids_c[it % kPages]);
+      if (pc) {
+        uint64_t magic = 0xCCCCCCCCCCCCCCCCULL + (uint64_t)it;
+        memcpy(pc->page_data, &magic, sizeof(magic));
+        pc->SetDirty(true);
+        bm->UnpinPage(pc);
+      }
+    }
+  });
+
+  for (auto &t : threads) t.join();
+
+  // --- Post-join invariants ---
+
+  // 1. file_b pages must have the writer's final magic
+  for (int pg = 0; pg < kPages; ++pg) {
+    yase::Page *p = bm->PinPage(pids_b[pg]);
+    ASSERT_NE(p, nullptr) << "file_b page " << pg << " could not be pinned after join";
+    uint64_t read_back = 0;
+    memcpy(&read_back, p->page_data, sizeof(read_back));
+    ASSERT_EQ(read_back, b_magic(pg)) << "file_b page " << pg << " has wrong data after join";
+    p->SetDirty(false);
+    bm->UnpinPage(p);
+  }
+
+  // 2. file_a pages must still be zeroed
+  for (int pg = 0; pg < kPages; ++pg) {
+    yase::Page *p = bm->PinPage(pids_a[pg]);
+    ASSERT_NE(p, nullptr) << "file_a page " << pg << " could not be pinned after join";
+    uint64_t read_back = 0;
+    memcpy(&read_back, p->page_data, sizeof(read_back));
+    ASSERT_EQ(read_back, 0u) << "file_a page " << pg << " was unexpectedly modified";
+    bm->UnpinPage(p);
+  }
+
+  // 3. every frame in page_map has a valid page_id matching its key and no
+  // two entries share the same frame pointer
+  std::set<yase::Page *> frames_seen;
+  for (auto &[pid, frame] : bm->page_map) {
+    ASSERT_EQ(frame->page_id.value, pid.value);
+    ASSERT_TRUE(frames_seen.insert(frame).second) << "two page_map entries share a frame";
+  }
+
+  // 4. clear all dirty flags so the destructor has nothing to flush
+  for (uint32_t i = 0; i < kPageCount; ++i) {
+    bm->page_frames[i].SetDirty(false);
+  }
+
+  int ret = system("rm -rf test_rw_a test_rw_b test_rw_c");
+  LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
 }
 
 }  // namespace yase
