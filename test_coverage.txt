@@ -311,7 +311,8 @@ Construction
   InitRecordSize
     - record_size is stored correctly after construction
   InitNextFreePid
-    - next_free_pid is valid immediately after construction (constructor pre-allocates one page)
+    - next_free_pid is valid immediately after construction (constructor pre
+      allocates one page)
   InitPageCount
     - Underlying file has exactly 1 data page after construction
   InitDirectoryEntry
@@ -390,11 +391,13 @@ Concurrency
     - 8 reader threads all Read the same pre-inserted record simultaneously;
       all reads return true and the correct value
   ConcurrentDelete
-    - 4 threads each delete their own non-overlapping partition of pre-inserted records
-      concurrently; all deletes succeed; all deleted records are gone after join
+    - 4 threads each delete their own non-overlapping partition of pre-inserted
+      record concurrently; all deletes succeed; all deleted records are gone after
+      join
   ConcurrentUpdate
-    - 4 threads each update their own non-overlapping partition concurrently; all updates
-      succeed; after join every record holds the value its owning thread wrote
+    - 4 threads each update their own non-overlapping partition concurrently; all
+      updates succeed; after join every record holds the value its owning thread
+      wrote
   ConcurrentInsertRead
     - 1 updater and 6 reader threads race on the same record; every read returns
       either the pre-update or post-update value — no torn (partial) read observed
@@ -408,6 +411,102 @@ Concurrency
     - Insert/delete/update/read threads all run concurrently on overlapping data;
       after join every readable record holds a coherent, non-torn value
 
+----------------------------------------------
+BufferManager  (Tests/Storage/buffer_manager_test.cc)
+----------------------------------------------
+
+Construction
+  Init
+    - Pool size, empty file_map, and all frames (pin_count=0, is_dirty=false,
+      invalid page_id) verified
+
+RegisterFile
+  Register
+    - Correct file_id -> BaseFile* entry appears in file_map
+  RegisterNullGuard
+    - RegisterFile(nullptr) is a no-op; file_map unchanged
+  RegisterDuplicate
+    - Re-registering the same BaseFile does not duplicate the file_map entry
+
+PinPage
+  PinInvalid
+    - Invalid PageId returns nullptr
+  PinExisting
+    - Cache miss loads page from disk; pin_count=1, correct page_id, is_dirty=false
+  PinHit
+    - Cache hit returns same frame and increments pin_count to 2
+  PinUnregisteredFile
+    - File not in file_map returns nullptr
+  PinPoolExhausted
+    - All frames pinned and LRU empty returns nullptr
+
+UnpinPage
+  Unpin
+    - pin_count decrements to 0 and page enters LRU
+  UnpinNull
+    - UnpinPage(nullptr) does not crash
+  UnpinAlreadyZero
+    - Second unpin on pin_count=0 does not underflow; stays 0
+  UnpinEntersLruAtZero
+    - Double-pinned page: first unpin drops to 1 and LRU is still empty;
+      second unpin drops to 0 and adds frame to LRU exactly once
+  UnpinRepinRemovesFromLru
+    - Re-pinning an unpinned page removes it from LRU; pin_count back to 1
+
+Eviction
+  Evict
+    - Full pool: one unpin then one new pin triggers eviction; new page loads
+      correctly
+  EvictLruOrder
+    - P0 unpinned before P1; first eviction takes P0, second takes P1
+  EvictDirtyFlushesToDisk
+    - Dirty frame flushed on eviction; re-pin reloads written bytes
+  EvictCleanPageNoFlush
+    - Clean frame evicted; re-pin reloads manually flushed data correctly
+
+Destructor
+  DestructorFlushesDirty
+    - Uninitialize flushes dirty pages to disk; fresh BufferManager reads back
+      written data
+
+Multi-file
+  MultiFilePagesCoexist
+    - Pages from 3 registered files coexist; correct page_ids, no shared frames
+  MultiFileEvictionCrossFile
+    - Eviction selects LRU victim regardless of which file it came from
+  MultiFileIndependentAccess
+    - Distinct magic per file forced to disk via eviction; re-pinned in exercised
+      order with no cross-file contamination
+
+Concurrency
+  ConcurrentPinSamePage
+    - 16 threads simultaneously pin same page; pin_count == 16, one page_map entry
+  ConcurrentUnpinSamePage
+    - 16 threads simultaneously unpin a 16x-pinned page; pin_count == 0, LRU has
+      one entry
+  ConcurrentPinDifferentPages
+    - 10 threads each pin a distinct page filling the pool; pin_count==1,
+      no shared frames
+  ConcurrentPinUnpinSamePage
+    - 16 threads x 2000 iterations of pin/unpin on the same page; pin_count == 0,
+      no underflow
+  ConcurrentPinEviction
+    - Full unpinned pool; 8 threads race to pin 8 new pages via eviction;
+      no shared frames
+  ConcurrentMixedSamePage
+    - 8 pinners and 8 unpinners race on the same page simultaneously;
+      net zero, no underflow
+  ConcurrentMixedDifferentPages
+    - 4 threads each write a unique magic to their own page for 100 iterations;
+      data intact after join
+  ConcurrentRegisterAndPin
+    - 4 threads register files while 4 others pin pages; all files in file_map;
+      no corrupt frames
+  ConcurrentRealWorldSimulation
+    - 6 threads (sequential reader, writer, cross-file scanner, long-holder, multi-page worker,
+      mixed R/W) across 3 files and 10 frames; writer's magic verified on file_b after join;
+      file_a unchanged; no two page_map entries share a frame
+
 --------------------------------------
 DataPage  (Tests/Storage/page_test.cc)
 --------------------------------------
@@ -415,11 +514,6 @@ DataPage  (Tests/Storage/page_test.cc)
 Design rationale: DataPage CRUD (Insert/Read/Delete/Update) is exercised end-to-end
 by the Table test suite. These tests target only the lower-level mechanics that a
 Table-level failure cannot isolate.
-
-Because DataPage has no PageId of its own — its Read/Delete/Update methods only read
-the slot portion of a RID — all tests use a shared dummy PageId kTestPid(1,0). Its
-value is (1 << 32), so the lower 16 bits that encode the slot number are always zero,
-and RID(kTestPid, slot).GetSlotId() == slot for any valid slot.
 
 Construction
   InitDataZeroed
