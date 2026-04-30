@@ -507,6 +507,99 @@ Concurrency
       mixed R/W) across 3 files and 10 frames; writer's magic verified on file_b after join;
       file_a unchanged; no two page_map entries share a frame
 
+----------------------------------------------
+LockManager  (Tests/Lock/lock_manager_test.cc)
+----------------------------------------------
+
+Construction
+  UninitializeWithActiveLocks
+    - Uninitialize while a lock is actively held does not crash
+    - Get() returns nullptr after Uninitialize
+
+AcquireLock
+  SingleRequesterXL
+    - 1000 XL locks acquired one at a time; queue has exactly 1 granted entry per RID
+    - After release each queue is empty and current_mode is NL
+  SingleRequesterSH
+    - 1000 SH locks acquired one at a time; queue has exactly 1 granted entry per RID
+    - After release each queue is empty and current_mode is NL
+  MultipleSH
+    - 10 transactions each acquire SH on the same 2 RIDs; all 10 entries per head are granted
+    - All entries successfully released
+  AlreadyAcquired
+    - Same transaction acquiring SH twice on the same RID returns true both times
+  AlreadyAcquiredXL
+    - Same transaction acquiring XL twice on the same RID returns true; queue stays at 1 entry
+  AcquireLock_NullTx
+    - Null transaction pointer returns false immediately
+  AcquireLock_InvalidRID
+    - Default-constructed (invalid) RID returns false immediately
+  TryLock_GrantedWhenFree
+    - try_lock=true on a free RID grants the lock; queue has 1 granted entry
+  TryLock_SHCompatibleWithSH
+    - try_lock=true SH succeeds when back of queue is a granted SH; both entries granted
+  TryLock_XLBlockedByHolder
+    - try_lock=true XL returns false when any holder exists; queue unchanged
+  TryLock_SHBlockedByXLHolder
+    - try_lock=true SH returns false when back of queue is XL; queue unchanged
+  XLBlocksSH_WaitAndGrant
+    - T2 (older) blocks behind T1's XL as not-granted; T1 releases; T2 is promoted and granted
+  LockUpgrade_SHToXL
+    - Same tx holding SH attempts XL upgrade; wait-die self-detects (own ts >= own ts);
+      returns false; original SH entry remains intact in the queue
+
+ReleaseLock
+  AlreadyReleased
+    - Releasing a lock twice: first returns true, second returns false
+  ReleaseLock_SoleHolder
+    - Releasing the only holder empties the queue and resets current_mode to NL
+  ReleaseLock_PartialSH
+    - Releasing one of three SH holders leaves the remaining two granted; mode stays SH
+  ReleaseLock_PromotesWaiting
+    - Releasing the holder promotes the front waiting entry; granted flips to true
+      and current_mode updates to the promoted mode
+  ReleaseLock_NullTx
+    - Null transaction pointer returns false immediately
+  ReleaseLock_InvalidRID
+    - Default-constructed (invalid) RID returns false immediately
+  ReleaseLock_UnknownRID
+    - RID with no entry in the lock table returns false
+
+Transaction
+  TransactionLockList
+    - Acquired RIDs appear in t.locks in insertion order
+  TransactionCommit
+    - Commit succeeds; state transitions to committed
+  ActiveTransactions
+    - Transaction present in active_transactions while in progress;
+      removed after commit
+  TransactionAbort
+    - Abort succeeds; state transitions to aborted; transaction removed
+      from active_transactions
+  TransactionAbortReleasesLocks
+    - After abort all held lock heads have empty queues and current_mode NL
+  TransactionDoubleCommit
+    - Committing an already-committed transaction returns true via early-exit
+  TransactionDoubleAbort
+    - Aborting an already-aborted transaction returns kInvalidTimestamp via early-exit
+
+Concurrency
+  FIFO
+    - T1 holds SH; T2 waits for XL; T3 queues behind T2 for SH;
+      locks granted in strict FIFO order after each release
+  DeadlockWaitDie
+    - T1 (older) waits for T2's lock; T2 (younger) is killed by wait-die;
+      T2 aborts; T1 commits successfully
+  ConcurrentTryLockXL_NoTornState
+    - 8 threads race try-lock XL on the same RID; max simultaneous holders
+      never exceeds 1
+  ConcurrentSHAcquire_AllGranted
+    - 16 threads concurrently block-acquire SH on the same RID; all 16 succeed
+      and all queue entries are granted
+  ConcurrentSHXLContention
+    - 8 SH and 4 XL threads race try-lock on the same RID; final queue never
+      contains both a granted SH and a granted XL simultaneously
+
 --------------------------------------
 DataPage  (Tests/Storage/page_test.cc)
 --------------------------------------
