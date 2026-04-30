@@ -14,6 +14,9 @@ std::atomic<uint64_t> Transaction::ts_counter(0);
 // Active transactions list
 std::list<Transaction *> Transaction::active_transactions;
 
+// Invalid timestamp sentinel
+const uint64_t Transaction::kInvalidTimestamp;
+
 // Static global lock manager instance
 LockManager *LockManager::instance = nullptr;
 
@@ -76,8 +79,8 @@ bool LockManager::AcquireLock(Transaction *tx, RID &rid, LockRequest::Mode mode,
 
   // first situation nothing in requests
   if (lock_head->requests.empty()) {
-    // give the lock right away and done nothing else ot do
-    //  Add the transaction's lock request to the queue
+    // give the lock right away and done nothing else to do
+    // add the transaction's lock request to the queue
     lock_head->requests.emplace_back(tx, mode, true);
     lock_head->current_mode = mode;
     tx->locks.push_back(rid);
