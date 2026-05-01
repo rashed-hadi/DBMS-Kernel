@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <glog/logging.h>
 
 #include "../yase_internal.h"
@@ -71,6 +72,16 @@ struct DataPage {
   // @record: pointer to the record data to insert
   // @out_slot_id: set to the slot ID of the inserted record
   bool Insert(const char *record, uint32_t &out_slot_id);
+
+  // Two methods that will be used by insert
+  // This will allow for WAL for insert
+
+  // @out_slot_id: set to the slot id found
+  bool AllocateSlot(uint32_t &out_slot_id);
+
+  // @record: pointer to record data to insert
+  // @slot_id: slot to write data into
+  bool WriteSlot(const char *record, uint32_t slot_id);
 
   // Delete a record by a given RID
   // @rid: RID of the record to delete

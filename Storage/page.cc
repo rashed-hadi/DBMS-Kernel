@@ -2,12 +2,16 @@
 // Author - Rashed Hadi
 
 #include "Storage/page.h"
+#include <cstdint>
+#include <cstring>
+#include <gflags/gflags_declare.h>
+#include <glog/logging.h>
+#include <sys/types.h>
 
 namespace yase {
 
-
-// insert a new record into a page
-bool DataPage::Insert(const char *record, uint32_t &out_slot_id) {
+// insert page helper to find a valid slot
+bool DataPage::AllocateSlot(uint32_t &out_slot_id) {
 
   //check if there is space on the page
   auto max_slots = GetCapacity(record_size);
@@ -18,21 +22,34 @@ bool DataPage::Insert(const char *record, uint32_t &out_slot_id) {
   // Search through the space to find a free slot
   for (uint32_t i = 0; i < max_slots; ++i) {
     if (!SlotOccupied(i)) {
-      //set the bit to occupied
+      // set bit array to true
       SetBitArray(i, true);
-      LOG_IF(FATAL, !SlotOccupied(i)) << "Failed setting bit array";
-
+      LOG_IF(FATAL, !SlotOccupied(i)) << "Failed setting bit arrayuint16_t slot";
+      // store bit in out buffer
       out_slot_id = i;
-      uint32_t off = i * record_size;
-      //copy over the data
-      memcpy(&data[off], record, record_size);
-      //increment the page'r record count
       ++record_count;
       return true;
     }
   }
+   return false;
+}
 
-  return false;
+// insert page helper to write to slot found by AllocateSlot
+bool DataPage::WriteSlot(const char *record, uint32_t slot_id) {
+  return memcpy(&data[slot_id * record_size], record, record_size) != nullptr;
+}
+
+// insert a new record into a page
+bool DataPage::Insert(const char *record, uint32_t &out_slot_id) {
+
+  // first find slot then write it
+  bool found = AllocateSlot(out_slot_id);
+  if (!found) {
+    return false;
+  } else {
+      return WriteSlot(record, out_slot_id);
+  }
+
 }
 
 
