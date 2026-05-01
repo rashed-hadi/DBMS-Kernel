@@ -33,6 +33,11 @@ LogManager::~LogManager() {
 }
 
 bool LogManager::LogInsert(RID rid, const char *record, uint32_t length) {
+  // null gaurd check
+  if (record == nullptr && length > 0) {
+    return false;
+  }
+
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
@@ -81,6 +86,11 @@ bool LogManager::LogInsert(RID rid, const char *record, uint32_t length) {
 }
 
 bool LogManager::LogUpdate(RID rid, const char *record, uint32_t length) {
+  // null gaurds check
+  if (record == nullptr && length > 0) {
+    return false;
+  }
+
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
@@ -179,8 +189,8 @@ bool LogManager::LogCommit(uint64_t tid) {
 
   //check if there is enough space in buffer
   if (logbuf_offset + total_size > logbuf_size) {
+    log_latch.unlock();
     if (!Flush()) {
-      log_latch.unlock();
       return false;
     }
     //retry with flushed buffer

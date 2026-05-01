@@ -33,7 +33,7 @@ struct LogRecord {
   }
 };
 
-// Simple logging facility
+// logging facility
 struct LogManager {
   typedef uint64_t LSN;
 
@@ -69,7 +69,7 @@ struct LogManager {
   inline static void Initialize(const char *log_filename, uint32_t logbuf_mb) {
     LogManager::instance = new LogManager(log_filename, logbuf_mb);
   }
-  inline static void Uninitialize() { delete instance; }
+  inline static void Uninitialize() { delete instance; instance = nullptr; }
   inline static LogManager *Get() { return instance; }
 
   // Log an insert operation
@@ -111,4 +111,3 @@ struct LogManager {
 };
 
 } // namespace yase
-
