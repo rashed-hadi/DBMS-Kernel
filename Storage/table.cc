@@ -39,10 +39,10 @@ retry:
 
   p->page_lock.lock();
 
-  // try to insert into the data page
+  // try to reserve a slot on the data page
   DataPage *dp = p->GetDataPage();
   uint32_t slot = 0;
-  if (!dp->Insert(record, slot)) {
+  if (!dp->AllocateSlot(slot)) {
     // page is full so we release and find a new free page
     p->page_lock.unlock();
     bm->UnpinPage(p);
@@ -61,7 +61,6 @@ retry:
     }
     latch.unlock();
 
-
     if (!next_free_pid.IsValid()) {
       // file is out of space
       return RID();
@@ -69,12 +68,15 @@ retry:
     goto retry;
   }
 
-  // inset succeded so we mark as dirty, log, then unpin
+  // slot reserved — log before writing data (WAL)
+  if (lm != nullptr) {
+    lm->LogInsert(RID(pid, slot), record, this->record_size);
+  }
+
+  // write data then mark dirty
+  dp->WriteSlot(record, slot);
   p->SetDirty(true);
   p->page_lock.unlock();
-  if (lm != nullptr) {
-    lm->LogInsert(RID(next_free_pid, slot), record, this->record_size);
-  }
   bm->UnpinPage(p);
 
   // update the dir entry to reflect one fewer free slot
