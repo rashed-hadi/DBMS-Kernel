@@ -40,6 +40,13 @@ BufferManager::~BufferManager() {
 
   BaseFile* baseFile = nullptr;
 
+  LogManager* lm = LogManager::Get();
+
+  // flush the lm before pages for WAL
+  if (lm != nullptr) {
+    lm->Flush();
+  }
+
   // Flush all dirty pages and free page frames
   for (uint32_t i = 0; i < this->page_count; i++) {
 
