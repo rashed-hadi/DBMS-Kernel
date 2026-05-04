@@ -146,17 +146,25 @@ bool Table::Delete(RID rid) {
 
   p->page_lock.lock();
 
-  // delete the record from pinned data page
   DataPage *dp = p->GetDataPage();
+
+  if (!dp->SlotOccupied(rid.GetSlotId())) {
+    p->page_lock.unlock();
+    bm->UnpinPage(p);
+    return false;
+  }
+
+  // log before modifying (WAL)
+  if (lm != nullptr) {
+    lm->LogDelete(rid);
+  }
+
   bool success = dp->Delete(rid);
   if (success) {
     p->SetDirty(true);
   }
 
   p->page_lock.unlock();
-  if (success && lm != nullptr) {
-    lm->LogDelete(rid);
-  }
   bm->UnpinPage(p);
 
   if (success) {
@@ -202,17 +210,25 @@ bool Table::Update(RID rid, const char *record) {
 
   p->page_lock.lock();
 
-  // update the pined data page
   DataPage *dp = p->GetDataPage();
+
+  if (!dp->SlotOccupied(rid.GetSlotId())) {
+    p->page_lock.unlock();
+    bm->UnpinPage(p);
+    return false;
+  }
+
+  // log before modifying (WAL)
+  if (lm != nullptr) {
+    lm->LogUpdate(rid, record, this->record_size);
+  }
+
   bool success = dp->Update(rid, record);
   if (success) {
     p->SetDirty(true);
   }
 
   p->page_lock.unlock();
-  if (success && lm != nullptr) {
-    lm->LogUpdate(rid, record, this->record_size);
-  }
   bm->UnpinPage(p);
   return success;
 }
