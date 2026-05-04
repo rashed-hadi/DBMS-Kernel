@@ -456,6 +456,118 @@ TEST_F(LogManagerTests, End_ZeroSizeBuffer) {
 }
 
 // ----------------
+// LogDirUpdate
+// ----------------
+
+// Helper struct matching the payload layout inside LogDirUpdate
+struct DirPayload {
+  uint32_t entry_idx;
+  uint16_t free_slots;
+  bool allocated;
+  bool created;
+};
+
+// LogDirUpdate writes a correctly formatted record with all entry fields in the payload
+TEST_F(LogManagerTests, DirUpdate) {
+  NewLogManager();
+
+  yase::PageId dir_pid(1, 0);
+  uint32_t entry_idx = 5;
+  uint16_t free_slots = 10;
+
+  bool success = lm->LogDirUpdate(dir_pid, entry_idx, free_slots, true, true);
+  ASSERT_TRUE(success);
+
+  yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
+  ASSERT_EQ(rec->id, dir_pid.value);
+  ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
+  ASSERT_EQ(rec->GetChecksum(), 0);
+
+  DirPayload *payload = (DirPayload *)rec->payload;
+  ASSERT_EQ(payload->entry_idx, entry_idx);
+  ASSERT_EQ(payload->free_slots, free_slots);
+  ASSERT_EQ(payload->allocated, true);
+  ASSERT_EQ(payload->created, true);
+}
+
+// Invalid PageId returns false, buffer and LSN unchanged
+TEST_F(LogManagerTests, DirUpdate_InvalidPid) {
+  NewLogManager();
+
+  uint32_t saved_offset = lm->logbuf_offset;
+  uint64_t saved_lsn = lm->GetCurrentLSN();
+
+  bool success = lm->LogDirUpdate(yase::PageId(), 0, 10, true, true);
+  ASSERT_FALSE(success);
+  ASSERT_EQ(lm->logbuf_offset, saved_offset);
+  ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
+}
+
+// logbuf_mb = 0; record size exceeds logbuf_size, returns false immediately
+TEST_F(LogManagerTests, DirUpdate_ZeroSizeBuffer) {
+  NewLogManager(0);
+
+  bool success = lm->LogDirUpdate(yase::PageId(1, 0), 0, 10, true, true);
+  ASSERT_FALSE(success);
+}
+
+// Fill buffer to within one byte of needed space; auto-flush triggers, record lands at buffer start
+TEST_F(LogManagerTests, DirUpdate_AutoFlush) {
+  NewLogManager();
+
+  uint32_t dir_rec_size = sizeof(yase::LogRecord) + sizeof(DirPayload) + sizeof(yase::LogManager::LSN);
+
+  lm->logbuf_offset = lm->logbuf_size - (dir_rec_size - 1);
+  lm->current_lsn = lm->logbuf_offset;
+
+  yase::PageId dir_pid(1, 0);
+  bool success = lm->LogDirUpdate(dir_pid, 3, 7, true, true);
+  ASSERT_TRUE(success);
+
+  ASSERT_GT(lm->durable_lsn, 0);
+  ASSERT_EQ(lm->logbuf_offset, dir_rec_size);
+
+  yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
+  ASSERT_EQ(rec->id, dir_pid.value);
+  DirPayload *payload = (DirPayload *)rec->payload;
+  ASSERT_EQ(payload->entry_idx, (uint32_t)3);
+  ASSERT_EQ(payload->free_slots, (uint16_t)7);
+  ASSERT_EQ(payload->allocated, true);
+  ASSERT_EQ(payload->created, true);
+}
+
+// Three consecutive DirUpdate records; LSN checksum and byte offset match pre-write current_lsn
+TEST_F(LogManagerTests, DirUpdate_MultipleLSNOffsets) {
+  NewLogManager();
+
+  uint32_t dir_rec_size = sizeof(yase::LogRecord) + sizeof(DirPayload) + sizeof(yase::LogManager::LSN);
+
+  for (uint32_t i = 0; i < 3; ++i) {
+    yase::PageId dir_pid(1, i);
+    uint64_t pre_lsn = lm->GetCurrentLSN();
+
+    bool success = lm->LogDirUpdate(dir_pid, i, (uint16_t)(10 - i), true, i % 2 == 0);
+    ASSERT_TRUE(success);
+
+    yase::LogRecord *rec = (yase::LogRecord *)(lm->logbuf + pre_lsn);
+    ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
+    ASSERT_EQ(rec->id, dir_pid.value);
+    ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
+    ASSERT_EQ(rec->GetChecksum(), pre_lsn);
+
+    DirPayload *payload = (DirPayload *)rec->payload;
+    ASSERT_EQ(payload->entry_idx, i);
+    ASSERT_EQ(payload->free_slots, (uint16_t)(10 - i));
+    ASSERT_EQ(payload->allocated, true);
+    ASSERT_EQ(payload->created, (bool)(i % 2 == 0));
+
+    ASSERT_EQ(lm->GetCurrentLSN(), pre_lsn + dir_rec_size);
+  }
+}
+
+// ----------------
 // Flush
 // ----------------
 
