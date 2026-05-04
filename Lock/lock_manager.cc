@@ -259,7 +259,7 @@ bool Transaction::Commit() {
   // and release all locks by tx at once(2 phase locking) to prevent cascading
   // aborts
 
-  auto *log = LogManager::Get();
+  auto *lm = LogManager::Get();
   auto *lock_m = LockManager::Get();
 
   this->t_latch.lock();
@@ -271,19 +271,21 @@ bool Transaction::Commit() {
   }
 
   // for the current txn, write commit log
-  if (!log->LogCommit(this->GetTimestamp())) {
-    this->t_latch.unlock();
-    return false;
+  if (lm != nullptr) {
+    if (!lm->LogCommit(this->GetTimestamp())) {
+      this->t_latch.unlock();
+      return false;
+    }
   }
 
   // issue a flush
-  if (!log->Flush()) {
+  if (!lm->Flush()) {
     this->t_latch.unlock();
     return false;
   }
 
   // write end log
-  if (!log->LogEnd(this->GetTimestamp())) {
+  if (!lm->LogEnd(this->GetTimestamp())) {
     this->t_latch.unlock();
     return false;
   }
@@ -314,7 +316,7 @@ uint64_t Transaction::Abort() {
   // prevent deadlocks make sure that waiting tx can proceed only after
   // aborted tx release all its locks
 
-  auto *log = LogManager::Get();
+  auto *lm = LogManager::Get();
   auto *lock_m = LockManager::Get();
 
   this->t_latch.lock();
@@ -326,19 +328,22 @@ uint64_t Transaction::Abort() {
   }
 
   // log first, state unchanged if this fails
-  if (!log->LogAbort(this->GetTimestamp())) {
-      this->t_latch.unlock();
-      return kInvalidTimestamp;
+  if (lm != nullptr) {
+    if (!lm->LogAbort(this->GetTimestamp())) {
+        this->t_latch.unlock();
+        return kInvalidTimestamp;
+    }
   }
 
+
   // issue a flush
-  if (!log->Flush()) {
+  if (!lm->Flush()) {
       this->t_latch.unlock();
       return kInvalidTimestamp;
   }
 
   // write end log
-  if (!log->LogEnd(this->GetTimestamp())) {
+  if (!lm->LogEnd(this->GetTimestamp())) {
       this->t_latch.unlock();
       return kInvalidTimestamp;
   }
