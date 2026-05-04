@@ -276,18 +276,18 @@ bool Transaction::Commit() {
       this->t_latch.unlock();
       return false;
     }
-  }
 
-  // issue a flush
-  if (!lm->Flush()) {
-    this->t_latch.unlock();
-    return false;
-  }
+    // issue a flush
+    if (!lm->Flush()) {
+      this->t_latch.unlock();
+      return false;
+    }
 
-  // write end log
-  if (!lm->LogEnd(this->GetTimestamp())) {
-    this->t_latch.unlock();
-    return false;
+    // write end log
+    if (!lm->LogEnd(this->GetTimestamp())) {
+      this->t_latch.unlock();
+      return false;
+    }
   }
 
   //log succeeded, nowe make state change
@@ -333,19 +333,18 @@ uint64_t Transaction::Abort() {
         this->t_latch.unlock();
         return kInvalidTimestamp;
     }
-  }
 
+    // issue a flush
+    if (!lm->Flush()) {
+        this->t_latch.unlock();
+        return kInvalidTimestamp;
+    }
 
-  // issue a flush
-  if (!lm->Flush()) {
-      this->t_latch.unlock();
-      return kInvalidTimestamp;
-  }
-
-  // write end log
-  if (!lm->LogEnd(this->GetTimestamp())) {
-      this->t_latch.unlock();
-      return kInvalidTimestamp;
+    // write end log
+    if (!lm->LogEnd(this->GetTimestamp())) {
+        this->t_latch.unlock();
+        return kInvalidTimestamp;
+    }
   }
 
   // log succeeded, now make state change visible
