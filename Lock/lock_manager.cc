@@ -270,8 +270,8 @@ bool Transaction::Commit() {
     return true;
   }
 
-  // for the current txn, write commit log
   if (lm != nullptr) {
+    // for the current txn, write commit log
     if (!lm->LogCommit(this->GetTimestamp())) {
       this->t_latch.unlock();
       return false;
@@ -283,14 +283,15 @@ bool Transaction::Commit() {
       return false;
     }
 
+    // set state now before LogEnd
+    this->state = kStateCommitted;
+
     // write end log
-    if (!lm->LogEnd(this->GetTimestamp())) {
-      this->t_latch.unlock();
-      return false;
-    }
+    // best-effort: commit is already durable if this fails
+    lm->LogEnd(this->GetTimestamp());
   }
 
-  //log succeeded, nowe make state change
+  // again in case lm is failing
   this->state = kStateCommitted;
   // remove transaction from active transactions
   active_tx_latch.lock();
@@ -327,8 +328,8 @@ uint64_t Transaction::Abort() {
       return kInvalidTimestamp;
   }
 
-  // log first, state unchanged if this fails
   if (lm != nullptr) {
+    // log the abort
     if (!lm->LogAbort(this->GetTimestamp())) {
         this->t_latch.unlock();
         return kInvalidTimestamp;
@@ -340,15 +341,17 @@ uint64_t Transaction::Abort() {
         return kInvalidTimestamp;
     }
 
+    // set state now before LogEnd
+    this->state = kStateAborted;
+
     // write end log
-    if (!lm->LogEnd(this->GetTimestamp())) {
-        this->t_latch.unlock();
-        return kInvalidTimestamp;
-    }
+    // best-effort: abort is already durable if this fails
+    lm->LogEnd(this->GetTimestamp());
   }
 
-  // log succeeded, now make state change visible
+  // again in case lm is failing
   this->state = kStateAborted;
+  // remove transaction from active transactions
   active_tx_latch.lock();
   active_transactions.remove(this);
   active_tx_latch.unlock();
