@@ -5,6 +5,7 @@
 #include "Storage/basefile.h"
 #include "Storage/buffer_manager.h"
 #include "Storage/page.h"
+#include "../Log/log_manager.h"
 
 namespace yase {
 
@@ -119,6 +120,12 @@ PageId File::AllocatePage() {
     DirectoryPage *formated_dir_page = dir_page->GetDirPage();
     //calculate the offset of the entry for the dir page
     uint32_t entry_offset = pid.GetPageNum() % (PAGE_SIZE / sizeof(DirectoryPage::Entry));
+    //log dir entry before modifying (WAL)
+    LogManager *lm = LogManager::Get();
+    if (lm != nullptr) {
+      lm->LogDirUpdate(dir_page_id, entry_offset,
+                       DataPage::GetCapacity(this->record_size), true, true);
+    }
     //set entry to used
     formated_dir_page->entries[entry_offset].allocated = true;
     formated_dir_page->entries[entry_offset].created = true;
@@ -175,6 +182,13 @@ bool File::DeallocatePage(PageId data_pid) {
     return false;
   }
 
+  //log dir entry before modifying (WAL)
+  LogManager *lm = LogManager::Get();
+  if (lm != nullptr) {
+    lm->LogDirUpdate(dir_pid, entry_position,
+                     formatted_dir_page->entries[entry_position].free_slots,
+                     false, formatted_dir_page->entries[entry_position].created);
+  }
   //update entry
   formatted_dir_page->entries[entry_position].allocated = false;
   //set the page to dirty
@@ -259,6 +273,12 @@ PageId File::ScavengePage() {
       if (formatted_dir_page->entries[j].allocated == false
           && formatted_dir_page->entries[j].created == true) {
 
+        //log dir entry before modifying (WAL)
+        LogManager *lm = LogManager::Get();
+        if (lm != nullptr) {
+          lm->LogDirUpdate(curr_dir_pid, j,
+                           DataPage::GetCapacity(this->record_size), true, true);
+        }
         //update entry information
         formatted_dir_page->entries[j].allocated = true;
         formatted_dir_page->entries[j].free_slots = DataPage::GetCapacity(this->record_size);

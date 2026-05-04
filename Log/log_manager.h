@@ -10,12 +10,13 @@ namespace yase {
 
 struct LogRecord {
   enum Type {
-    Insert, // Insert log record
-    Update, // Update log record
-    Delete, // Delete log record
-    Commit, // Commit log record
-    Abort,  // Abort log record
-    End,    // End log record
+    Insert,    // Insert log record
+    Update,    // Update log record
+    Delete,    // Delete log record
+    Commit,    // Commit log record
+    Abort,     // Abort log record
+    End,       // End log record
+    DirUpdate, // Directory page free_slots update
   };
 
   // Will represent a TID if this is a commit/abort/end record; otherwise an RID
@@ -99,6 +100,15 @@ struct LogManager {
   // Write an end log record
   // @tid: ID of the completing transaction
   bool LogEnd(uint64_t tid);
+
+  // Log a directory page entry update
+  // @dir_pid: PageId of the directory page being modified
+  // @entry_idx: index of the entry within the directory page
+  // @new_free_slots: after-image value of free_slots
+  // @allocated: after-image value of allocated
+  // @created: after-image value of created
+  bool LogDirUpdate(PageId dir_pid, uint32_t entry_idx, uint16_t new_free_slots,
+                    bool allocated, bool created);
 
   // Return the durable LSN
   inline LSN GetDurableLSN() { return durable_lsn; }

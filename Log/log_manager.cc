@@ -325,4 +325,58 @@ bool LogManager::Flush() {
   return true;
 }
 
+bool LogManager::LogDirUpdate(PageId dir_pid, uint32_t entry_idx, uint16_t new_free_slots,
+                              bool allocated, bool created) {
+  if (!dir_pid.IsValid()) {
+    return false;
+  }
+
+  struct Payload {
+    uint32_t entry_idx;
+    uint16_t free_slots;
+    bool allocated;
+    bool created;
+  };
+
+  //get latch
+  std::unique_lock<std::mutex> log_latch(logbuf_latch);
+
+  // check if log is bigger than whole log buf
+  uint32_t total_size = sizeof(LogRecord) + sizeof(Payload) + sizeof(LSN);
+  if (total_size > logbuf_size) {
+    log_latch.unlock();
+    return false;
+  }
+
+  // check if there is enough space
+  if (logbuf_offset + total_size > logbuf_size) {
+    log_latch.unlock();
+    if (!Flush()) {
+      return false;
+    }
+    return LogDirUpdate(dir_pid, entry_idx, new_free_slots, allocated, created);
+  }
+
+  char *record_location = logbuf + logbuf_offset;
+  LogRecord *record_header = new (record_location) LogRecord(dir_pid.value, LogRecord::DirUpdate,
+                                  sizeof(Payload));
+
+  // update payload
+  Payload *payload = (Payload *)record_header->payload;
+  payload->entry_idx = entry_idx;
+  payload->free_slots = new_free_slots;
+  payload->allocated = allocated;
+  payload->created = created;
+
+  // write lsn
+  *(LSN *)(record_header->payload + sizeof(Payload)) = current_lsn;
+
+  // update logging info
+  logbuf_offset += total_size;
+  current_lsn += total_size;
+
+  log_latch.unlock();
+  return true;
+}
+
 }  // namespace yase
