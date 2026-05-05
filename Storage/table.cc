@@ -98,8 +98,13 @@ retry:
   uint32_t idx = next_free_pid.GetPageNum() % entries_per_dir_page;
   LOG_IF(FATAL, dirp->entries[idx].free_slots == 0);
   if (lm != nullptr && tx != nullptr) {
-    lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx, dirp->entries[idx].free_slots - 1,
-                     dirp->entries[idx].allocated, dirp->entries[idx].created);
+    lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx,
+                     dirp->entries[idx].free_slots,
+                     dirp->entries[idx].allocated,
+                     dirp->entries[idx].created,
+                     dirp->entries[idx].free_slots - 1,
+                     dirp->entries[idx].allocated,
+                     dirp->entries[idx].created);
   }
   --dirp->entries[idx].free_slots;
   p->SetDirty(true);
@@ -193,8 +198,13 @@ bool Table::Delete(Transaction *tx, RID rid) {
 
     uint32_t idx = rid.GetPageNum() % entries_per_dir_page;
     if (lm != nullptr && tx != nullptr) {
-      lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx, dirp->entries[idx].free_slots + 1,
-                       dirp->entries[idx].allocated, dirp->entries[idx].created);
+      lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx,
+                       dirp->entries[idx].free_slots,
+                       dirp->entries[idx].allocated,
+                       dirp->entries[idx].created,
+                       dirp->entries[idx].free_slots + 1,
+                       dirp->entries[idx].allocated,
+                       dirp->entries[idx].created);
     }
     ++dirp->entries[idx].free_slots;
     p->SetDirty(true);

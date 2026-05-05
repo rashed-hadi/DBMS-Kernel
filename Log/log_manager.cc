@@ -335,16 +335,20 @@ bool LogManager::Flush() {
 }
 
 bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
-                              uint16_t new_free_slots, bool allocated, bool created) {
+                              uint16_t old_free_slots, bool old_allocated, bool old_created,
+                              uint16_t new_free_slots, bool new_allocated, bool new_created) {
   if (!dir_pid.IsValid()) {
     return false;
   }
 
   struct Payload {
     uint32_t entry_idx;
-    uint16_t free_slots;
-    bool allocated;
-    bool created;
+    uint16_t old_free_slots;
+    bool old_allocated;
+    bool old_created;
+    uint16_t new_free_slots;
+    bool new_allocated;
+    bool new_created;
   };
 
   //get latch
@@ -363,7 +367,8 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
     if (!Flush()) {
       return false;
     }
-    return LogDirUpdate(tid, dir_pid, entry_idx, new_free_slots, allocated, created);
+    return LogDirUpdate(tid, dir_pid, entry_idx, old_free_slots, old_allocated,
+                        old_created, new_free_slots, new_allocated, new_created);
   }
 
   char *record_location = logbuf + logbuf_offset;
@@ -371,11 +376,14 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
                                   LogRecord::DirUpdate, sizeof(Payload));
 
   // update payload
-  Payload *payload = (Payload *)record_header->payload;
-  payload->entry_idx = entry_idx;
-  payload->free_slots = new_free_slots;
-  payload->allocated = allocated;
-  payload->created = created;
+  Payload *p = (Payload *)record_header->payload;
+  p->entry_idx = entry_idx;
+  p->old_free_slots = old_free_slots;
+  p->old_allocated = old_allocated;
+  p->old_created = old_created;
+  p->new_free_slots = new_free_slots;
+  p->new_allocated = new_allocated;
+  p->new_created = new_created;
 
   // write lsn
   *(LSN *)(record_header->payload + sizeof(Payload)) = current_lsn;

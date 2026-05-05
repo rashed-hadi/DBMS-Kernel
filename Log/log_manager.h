@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <mutex>
 #include <yase_internal.h>
 
@@ -117,11 +118,12 @@ struct LogManager {
   // @tid: ID of the transaction performing the update
   // @dir_pid: PageId of the directory page being modified
   // @entry_idx: index of the entry within the directory page
-  // @new_free_slots: after-image value of free_slots
-  // @allocated: after-image value of allocated
-  // @created: after-image value of created
+  // @old_free_slots / @old_allocated / @old_created: before image
+  // @new_free_slots / @new_allocated / @new_created: after image
   bool LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
-                    uint16_t new_free_slots, bool allocated, bool created);
+                    uint16_t old_free_slots, bool old_allocated,
+                    bool old_created, uint16_t new_free_slots,
+                    bool new_allocated, bool new_created);
 
   // Return the durable LSN
   inline LSN GetDurableLSN() { return durable_lsn; }

@@ -124,6 +124,7 @@ PageId File::AllocatePage(uint64_t tid) {
     LogManager *lm = LogManager::Get();
     if (lm != nullptr) {
       lm->LogDirUpdate(tid, dir_page_id, entry_offset,
+                       0, false, false,
                        DataPage::GetCapacity(this->record_size), true, true);
     }
     //set entry to used
@@ -187,7 +188,11 @@ bool File::DeallocatePage(PageId data_pid, uint64_t tid) {
   if (lm != nullptr) {
     lm->LogDirUpdate(tid, dir_pid, entry_position,
                      formatted_dir_page->entries[entry_position].free_slots,
-                     false, formatted_dir_page->entries[entry_position].created);
+                     formatted_dir_page->entries[entry_position].allocated,
+                     formatted_dir_page->entries[entry_position].created,
+                     formatted_dir_page->entries[entry_position].free_slots,
+                     false,
+                     formatted_dir_page->entries[entry_position].created);
   }
   //update entry
   formatted_dir_page->entries[entry_position].allocated = false;
@@ -277,6 +282,9 @@ PageId File::ScavengePage(uint64_t tid) {
         LogManager *lm = LogManager::Get();
         if (lm != nullptr) {
           lm->LogDirUpdate(tid, curr_dir_pid, j,
+                           formatted_dir_page->entries[j].free_slots,
+                           formatted_dir_page->entries[j].allocated,
+                           formatted_dir_page->entries[j].created,
                            DataPage::GetCapacity(this->record_size), true, true);
         }
         //update entry information
