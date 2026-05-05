@@ -133,6 +133,14 @@ struct LogManager {
 
   // Flush the log
   bool Flush();
+
+  // Read a single log record from the log file at the given byte offset.
+  // Allocates a buffer owned by the caller — caller must free[] it.
+  // Sets *next_offset to the start of the following record on success.
+  // Returns nullptr at end of file or on read error.
+  // @offset: byte offset in the log file to read from
+  // @next_offset: output parameter set to the offset of the next record
+  LogRecord *ReadRecord(uint64_t offset, uint64_t *next_offset);
 };
 
 } // namespace yase

@@ -10,8 +10,8 @@ namespace yase {
 LogManager *LogManager::instance = nullptr;
 
 LogManager::LogManager(const char *log_filename, uint32_t logbuf_mb) {
-  //create a log file from params, if file exists, truncate it
-  fd = open(log_filename, O_CREAT | O_TRUNC | O_RDWR, 0644);
+  //create a log file from params, if file exists open it for recovery
+  fd = open(log_filename, O_CREAT | O_RDWR, 0644);
   if (fd < 0) {
     LOG(FATAL) << "Failed to open log file";
   }
@@ -396,4 +396,35 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
   return true;
 }
 
+LogRecord *LogManager::ReadRecord(uint64_t offset, uint64_t *next_offset) {
+  if (next_offset == nullptr) {
+    return nullptr;
+  }
+
+  // read just the fixed-size header so we can see payload_size.
+  char header_buf[sizeof(LogRecord)];
+  ssize_t header_read = pread(fd, header_buf, sizeof(LogRecord), offset);
+
+  // check EOF or pread error
+  if (header_read < static_cast<ssize_t>(sizeof(LogRecord))) {
+    return nullptr;
+  }
+
+  // cast and get full size of log
+  LogRecord *header = reinterpret_cast<LogRecord *>(header_buf);
+  uint32_t full_size = sizeof(LogRecord) + header->payload_size + sizeof(LSN);
+
+  // read whole log into a buffer
+  char *buf = new char[full_size];
+  ssize_t full_read = pread(fd, buf, full_size, offset);
+  if (full_read < static_cast<ssize_t>(full_size)) {
+    delete[] buf;
+    return nullptr;
+  }
+
+  *next_offset = offset + full_size;
+  return reinterpret_cast<LogRecord *>(buf);
+}
+
 }  // namespace yase
+
