@@ -287,6 +287,7 @@ void BufferManager::RegisterFile(BaseFile *bf) {
     return;
   }
 
+  std::lock_guard<std::mutex> lock(buffer_lock);
   //add to file map
   file_map.insert({bf->GetId(), bf});
 }
