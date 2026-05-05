@@ -135,7 +135,6 @@ struct LogManager {
   bool Flush();
 
   // Read a single log record from the log file at the given byte offset.
-  // Allocates a buffer owned by the caller — caller must free[] it.
   // Sets *next_offset to the start of the following record on success.
   // Returns nullptr at end of file or on read error.
   // @offset: byte offset in the log file to read from
