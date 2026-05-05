@@ -952,36 +952,3 @@ int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
-
-
-// Here's everything done so far that supports Immediate Update recovery:
-//
-//   WAL compliance — log before every data modification:
-//   - Table::Insert — AllocateSlot → LogInsert → WriteSlot ✓
-//   - Table::Update — LogUpdate → Update ✓
-//   - Table::Delete — LogDelete → Delete ✓
-//   - File::AllocatePage — LogDirUpdate → set entry ✓
-//   - File::DeallocatePage — LogDirUpdate → set entry ✓
-//   - File::ScavengePage — LogDirUpdate → set entry ✓
-//   - Table::Insert dir update — LogDirUpdate → decrement free_slots ✓
-//   - Table::Delete dir update — LogDirUpdate → increment free_slots ✓
-//
-//   Log is always ahead of pages on disk:
-//   - Buffer manager eviction flushes log before flushing dirty page ✓
-//   - Buffer manager destructor flushes log before flushing all dirty pages ✓
-//
-//   Transaction lifecycle logged and flushed:
-//   - Transaction::Commit — LogCommit → Flush → LogEnd ✓
-//   - Transaction::Abort — LogAbort → Flush → LogEnd ✓
-//
-//   Log record types defined:
-//   - Insert, Update, Delete, Commit, Abort, End, DirUpdate ✓
-//
-//   ---
-//   What's still missing for Immediate Update recovery:
-//
-//   1. No TID in data records — can't link Insert/Update/Delete/DirUpdate to their transaction
-//   2. No before-images — can't undo Update, Delete, or DirUpdate
-//   3. O_TRUNC on Initialize — log is wiped on restart, recovery can't read it
-//
-//   These three are the remaining logging gaps before recovery can be written.
