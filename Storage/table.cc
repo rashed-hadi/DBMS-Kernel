@@ -163,7 +163,9 @@ bool Table::Delete(Transaction *tx, RID rid) {
 
   // log before modifying (WAL)
   if (lm != nullptr && tx != nullptr) {
-    lm->LogDelete(tx->GetTimestamp(), rid);
+    std::vector<char> before_buf(record_size);
+    dp->Read(rid, before_buf.data());
+    lm->LogDelete(tx->GetTimestamp(), rid, before_buf.data(), record_size);
   }
 
   bool success = dp->Delete(rid);

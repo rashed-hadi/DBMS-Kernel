@@ -97,7 +97,9 @@ struct LogManager {
   // Log a delete operation
   // @tid: ID of the transaction performing the delete
   // @rid: RID of the deleted record
-  bool LogDelete(uint64_t tid, RID rid);
+  // @before: pointer to before image
+  // @length: size of data record
+  bool LogDelete(uint64_t tid, RID rid, const char *before, uint32_t length);
 
   // Log a commit operation
   // @tid: ID of the committing transaction

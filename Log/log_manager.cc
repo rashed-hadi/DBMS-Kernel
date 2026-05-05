@@ -137,12 +137,17 @@ bool LogManager::LogUpdate(uint64_t tid, RID rid, const char *before, const char
   return true;
 }
 
-bool LogManager::LogDelete(uint64_t tid, RID rid) {
+bool LogManager::LogDelete(uint64_t tid, RID rid, const char *before, uint32_t length) {
+  //initial null check
+  if (before == nullptr && length > 0) {
+    return false;
+  }
+
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
   //check if record is too big
-  uint32_t total_size = sizeof(LogRecord) + sizeof(LSN);
+  uint32_t total_size = sizeof(LogRecord) + length + sizeof(LSN);
   if (total_size > logbuf_size) {
     log_latch.unlock();
     return false;
@@ -155,20 +160,19 @@ bool LogManager::LogDelete(uint64_t tid, RID rid) {
       return false;
     }
     //retry with flushed buffer
-    return LogDelete(tid, rid);
+    return LogDelete(tid, rid, before, length);
   }
 
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
+  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Delete, length);
 
-  // record_header->rid = rid.value;
-  // record_header->tid = tid;
-  // record_header->type = LogRecord::Delete;
-  // record_header->payload_size = 0;
-  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Delete, 0);
+  if (length > 0) {
+    memcpy(record_header->payload, before, length);
+  }
 
   //write the LSN
-  *(LSN *)(record_header->payload) = current_lsn;
+  *(LSN *)(record_header->payload + length) = current_lsn;
 
   //update log buffer info
   logbuf_offset += total_size;
