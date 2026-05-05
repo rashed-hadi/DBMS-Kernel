@@ -88,9 +88,11 @@ struct LogManager {
   // Log an update operation
   // @tid: ID of the transaction performing the update
   // @rid: RID of the updated record
-  // @record: pointer to new record value (i.e., after-image)
+  // @before: pointer to before image
+  // @after: pointer to after image
   // @length: size of the data record
-  bool LogUpdate(uint64_t tid, RID rid, const char *record, uint32_t length);
+  bool LogUpdate(uint64_t tid, RID rid, const char *before, const char *after,
+                 uint32_t length);
 
   // Log a delete operation
   // @tid: ID of the transaction performing the delete

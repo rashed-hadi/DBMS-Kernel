@@ -84,19 +84,19 @@ bool LogManager::LogInsert(uint64_t tid, RID rid, const char *record, uint32_t l
 
   log_latch.unlock();
   return true;
+
 }
-
-bool LogManager::LogUpdate(uint64_t tid, RID rid, const char *record, uint32_t length) {
+bool LogManager::LogUpdate(uint64_t tid, RID rid, const char *before, const char *after, uint32_t length) {
   // null gaurds check
-  if (record == nullptr && length > 0) {
+  if ((before == nullptr || after == nullptr) && length > 0) {
     return false;
-  }
 
+  }
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
   //check if record is too big
-  uint32_t total_size = sizeof(LogRecord) + length + sizeof(LSN);
+  uint32_t total_size = sizeof(LogRecord) + (2 * length) + sizeof(LSN);
   if (total_size > logbuf_size) {
     log_latch.unlock();
     return false;
@@ -109,26 +109,25 @@ bool LogManager::LogUpdate(uint64_t tid, RID rid, const char *record, uint32_t l
       return false;
     }
     //retry with flushed buffer
-    return LogUpdate(tid, rid, record, length);
+    return LogUpdate(tid, rid, before, after, length);
   }
 
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  // record_header->rid = rid.value;
-  // record_header->tid = tid;
-  // record_header->type = LogRecord::Update;
-  // record_header->payload_size = length;
-  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Update, length);
+  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Update, 2 * length);
 
-  if (memcpy(record_header->payload, record, length) == nullptr) {
-    LOG(ERROR) << "memcopy failed in log inser";
-    log_latch.unlock();
-    return false;
+  if (length > 0) {
+    if (memcpy(record_header->payload, before, length) == nullptr ||
+        memcpy(record_header->payload + length, after, length) == nullptr) {
+        LOG(ERROR) << "memcopy failed in log inser";
+        log_latch.unlock();
+        return false;
+      }
   }
 
   //write the LSN
-  *(LSN *)(record_header->payload + length) = current_lsn;
+  *(LSN *)(record_header->payload + (2 * length)) = current_lsn;
 
   //update log buffer info
   logbuf_offset += total_size;

@@ -5,6 +5,8 @@
 #include "Storage/buffer_manager.h"
 #include "../Log/log_manager.h"
 #include <string>
+#include <vector>
+
 #include "../Lock/lock_manager.h"
 
 namespace yase {
@@ -229,7 +231,9 @@ bool Table::Update(Transaction *tx, RID rid, const char *record) {
 
   // log before modifying (WAL)
   if (lm != nullptr && tx != nullptr) {
-    lm->LogUpdate(tx->GetTimestamp(), rid, record, this->record_size);
+    std::vector<char> before_buf(record_size);
+    dp->Read(rid, before_buf.data());
+    lm->LogUpdate(tx->GetTimestamp(), rid, before_buf.data(), record, this->record_size);
   }
 
   bool success = dp->Update(rid, record);
