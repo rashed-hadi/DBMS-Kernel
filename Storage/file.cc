@@ -33,7 +33,7 @@ File::~File() {
 }
 // Nothing needed here
 
-PageId File::AllocatePage() {
+PageId File::AllocatePage(uint64_t tid) {
   // Notes:
   // 1. Page access should be done through PinPage provided by the buffer
   //    pool.
@@ -54,7 +54,7 @@ PageId File::AllocatePage() {
   auto *bm = BufferManager::Get();
 
   // first we try to scavenge a page for case 1 of allocation
-  PageId scavenged_pid = ScavengePage();
+  PageId scavenged_pid = ScavengePage(tid);
 
   // case 1: scavenged page found
   if (scavenged_pid.IsValid()) {
@@ -123,7 +123,7 @@ PageId File::AllocatePage() {
     //log dir entry before modifying (WAL)
     LogManager *lm = LogManager::Get();
     if (lm != nullptr) {
-      lm->LogDirUpdate(dir_page_id, entry_offset,
+      lm->LogDirUpdate(tid, dir_page_id, entry_offset,
                        DataPage::GetCapacity(this->record_size), true, true);
     }
     //set entry to used
@@ -143,7 +143,7 @@ PageId File::AllocatePage() {
   return PageId();
 }
 
-bool File::DeallocatePage(PageId data_pid) {
+bool File::DeallocatePage(PageId data_pid, uint64_t tid) {
   // Mark the data page as deallocated in its directory page entry
 
   //check validity
@@ -185,7 +185,7 @@ bool File::DeallocatePage(PageId data_pid) {
   //log dir entry before modifying (WAL)
   LogManager *lm = LogManager::Get();
   if (lm != nullptr) {
-    lm->LogDirUpdate(dir_pid, entry_position,
+    lm->LogDirUpdate(tid, dir_pid, entry_position,
                      formatted_dir_page->entries[entry_position].free_slots,
                      false, formatted_dir_page->entries[entry_position].created);
   }
@@ -244,7 +244,7 @@ bool File::PageExists(PageId pid) {
   }
 }
 
-PageId File::ScavengePage() {
+PageId File::ScavengePage(uint64_t tid) {
   // Loop over all directory pages, and for each page, check if any entry
   // represents a "created" but not "allocatd" page. If so, allocate and
   // initialize it.
@@ -276,7 +276,7 @@ PageId File::ScavengePage() {
         //log dir entry before modifying (WAL)
         LogManager *lm = LogManager::Get();
         if (lm != nullptr) {
-          lm->LogDirUpdate(curr_dir_pid, j,
+          lm->LogDirUpdate(tid, curr_dir_pid, j,
                            DataPage::GetCapacity(this->record_size), true, true);
         }
         //update entry information

@@ -80,14 +80,14 @@ TEST_F(LogManagerTests, Insert) {
 
   // Fake RID
   yase::RID rid(0xbeef);
-  bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Insert);
   ASSERT_EQ(0, memcmp(tls_rec_arena, rec->payload, kRecordSize));
   ASSERT_EQ(rec->payload_size, kRecordSize);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ((uint64_t)lm->current_lsn, lm->logbuf_offset);
   ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN),
@@ -105,13 +105,13 @@ TEST_F(LogManagerTests, Insert_MultipleLSNOffsets) {
     yase::RID rid(i);
     uint64_t pre_lsn = lm->GetCurrentLSN();
 
-    bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+    bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
 
     yase::LogRecord *rec = (yase::LogRecord *)(lm->logbuf + pre_lsn);
     ASSERT_EQ(rec->type, yase::LogRecord::Insert);
     ASSERT_EQ(rec->payload_size, kRecordSize);
-    ASSERT_EQ(rec->id, rid.value);
+    ASSERT_EQ(rec->rid, rid.value);
     ASSERT_EQ(rec->GetChecksum(), pre_lsn);
     ASSERT_EQ(lm->GetCurrentLSN(), pre_lsn + size_per_rec);
   }
@@ -126,7 +126,7 @@ TEST_F(LogManagerTests, Insert_OversizedRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogInsert(yase::RID(1), tls_rec_arena, lm->logbuf_size);
+  bool success = lm->LogInsert(0, yase::RID(1), tls_rec_arena, lm->logbuf_size);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -140,7 +140,7 @@ TEST_F(LogManagerTests, Insert_NullRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogInsert(yase::RID(1), nullptr, kRecordSize);
+  bool success = lm->LogInsert(0, yase::RID(1), nullptr, kRecordSize);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -151,13 +151,13 @@ TEST_F(LogManagerTests, Insert_ZeroLength) {
   NewLogManager();
 
   yase::RID rid(0xbeef);
-  bool success = lm->LogInsert(rid, tls_rec_arena, 0);
+  bool success = lm->LogInsert(0, rid, tls_rec_arena, 0);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Insert);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ(lm->logbuf_offset, sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 }
@@ -173,14 +173,14 @@ TEST_F(LogManagerTests, Update) {
 
   // Fake RID
   yase::RID rid(0xbeef);
-  bool success = lm->LogUpdate(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogUpdate(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Update);
   ASSERT_EQ(0, memcmp(tls_rec_arena, rec->payload, kRecordSize));
   ASSERT_EQ(rec->payload_size, kRecordSize);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ((uint64_t)lm->current_lsn, lm->logbuf_offset);
   ASSERT_EQ(kRecordSize + sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN),
@@ -194,7 +194,7 @@ TEST_F(LogManagerTests, Update_OversizedRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogUpdate(yase::RID(1), tls_rec_arena, lm->logbuf_size);
+  bool success = lm->LogUpdate(0, yase::RID(1), tls_rec_arena, lm->logbuf_size);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -208,7 +208,7 @@ TEST_F(LogManagerTests, Update_NullRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogUpdate(yase::RID(1), nullptr, kRecordSize);
+  bool success = lm->LogUpdate(0, yase::RID(1), nullptr, kRecordSize);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -219,13 +219,13 @@ TEST_F(LogManagerTests, Update_ZeroLength) {
   NewLogManager();
 
   yase::RID rid(0xbeef);
-  bool success = lm->LogUpdate(rid, tls_rec_arena, 0);
+  bool success = lm->LogUpdate(0, rid, tls_rec_arena, 0);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Update);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ(lm->logbuf_offset, sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 }
@@ -240,13 +240,13 @@ TEST_F(LogManagerTests, Delete) {
 
   // Fake RID
   yase::RID rid(0xbeef);
-  bool success = lm->LogDelete(rid);
+  bool success = lm->LogDelete(0, rid);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Delete);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
 }
 
@@ -261,7 +261,7 @@ TEST_F(LogManagerTests, Delete_AutoFlush) {
   lm->current_lsn = lm->logbuf_offset;
 
   yase::RID rid(0xbeef);
-  bool success = lm->LogDelete(rid);
+  bool success = lm->LogDelete(0, rid);
   ASSERT_TRUE(success);
 
   // Auto-flush should have written the prior buffer contents to disk
@@ -272,14 +272,14 @@ TEST_F(LogManagerTests, Delete_AutoFlush) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Delete);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
 }
 
 // logbuf_mb = 0 causes logbuf_size = 0; total_size > logbuf_size fires immediately, returns false
 TEST_F(LogManagerTests, Delete_ZeroSizeBuffer) {
   NewLogManager(0);
 
-  bool success = lm->LogDelete(yase::RID(1));
+  bool success = lm->LogDelete(0, yase::RID(1));
   ASSERT_FALSE(success);
 }
 
@@ -309,21 +309,21 @@ TEST_F(LogManagerTests, CommitAbortEnd) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Commit);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, tid1);
+  ASSERT_EQ(rec->tid, tid1);
   ASSERT_EQ(rec->GetChecksum(), 0);
 
   rec = (yase::LogRecord *)((char *)rec + sizeof(yase::LogRecord) +
          sizeof(yase::LogManager::LSN));
   ASSERT_EQ(rec->type, yase::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, tid2);
+  ASSERT_EQ(rec->tid, tid2);
   ASSERT_EQ(rec->GetChecksum(), sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 
   rec = (yase::LogRecord *)((char *)rec + (sizeof(yase::LogRecord) +
          sizeof(yase::LogManager::LSN)));
   ASSERT_EQ(rec->type, yase::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, tid3);
+  ASSERT_EQ(rec->tid, tid3);
   ASSERT_EQ(rec->GetChecksum(), 2 * (sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN)));
 }
 
@@ -346,7 +346,7 @@ TEST_F(LogManagerTests, Commit_AutoFlush) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Commit);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, (uint64_t)999);
+  ASSERT_EQ(rec->tid, (uint64_t)999);
 }
 
 // logbuf_mb = 0 causes logbuf_size = 0; total_size > logbuf_size fires immediately, returns false
@@ -372,7 +372,7 @@ TEST_F(LogManagerTests, Abort) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, tid);
+  ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ(lm->logbuf_offset, sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 }
@@ -395,7 +395,7 @@ TEST_F(LogManagerTests, Abort_AutoFlush) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, (uint64_t)42);
+  ASSERT_EQ(rec->tid, (uint64_t)42);
 }
 
 // logbuf_mb = 0, returns false immediately
@@ -421,7 +421,7 @@ TEST_F(LogManagerTests, End) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, tid);
+  ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ(lm->logbuf_offset, sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN));
 }
@@ -444,7 +444,7 @@ TEST_F(LogManagerTests, End_AutoFlush) {
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
-  ASSERT_EQ(rec->id, (uint64_t)42);
+  ASSERT_EQ(rec->tid, (uint64_t)42);
 }
 
 // logbuf_mb = 0, returns false immediately
@@ -475,12 +475,12 @@ TEST_F(LogManagerTests, DirUpdate) {
   uint32_t entry_idx = 5;
   uint16_t free_slots = 10;
 
-  bool success = lm->LogDirUpdate(dir_pid, entry_idx, free_slots, true, true);
+  bool success = lm->LogDirUpdate(0, dir_pid, entry_idx, free_slots, true, true);
   ASSERT_TRUE(success);
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
-  ASSERT_EQ(rec->id, dir_pid.value);
+  ASSERT_EQ(rec->rid, dir_pid.value);
   ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
   ASSERT_EQ(rec->GetChecksum(), 0);
 
@@ -498,7 +498,7 @@ TEST_F(LogManagerTests, DirUpdate_InvalidPid) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogDirUpdate(yase::PageId(), 0, 10, true, true);
+  bool success = lm->LogDirUpdate(0, yase::PageId(), 0, 10, true, true);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -508,7 +508,7 @@ TEST_F(LogManagerTests, DirUpdate_InvalidPid) {
 TEST_F(LogManagerTests, DirUpdate_ZeroSizeBuffer) {
   NewLogManager(0);
 
-  bool success = lm->LogDirUpdate(yase::PageId(1, 0), 0, 10, true, true);
+  bool success = lm->LogDirUpdate(0, yase::PageId(1, 0), 0, 10, true, true);
   ASSERT_FALSE(success);
 }
 
@@ -522,7 +522,7 @@ TEST_F(LogManagerTests, DirUpdate_AutoFlush) {
   lm->current_lsn = lm->logbuf_offset;
 
   yase::PageId dir_pid(1, 0);
-  bool success = lm->LogDirUpdate(dir_pid, 3, 7, true, true);
+  bool success = lm->LogDirUpdate(0, dir_pid, 3, 7, true, true);
   ASSERT_TRUE(success);
 
   ASSERT_GT(lm->durable_lsn, 0);
@@ -530,7 +530,7 @@ TEST_F(LogManagerTests, DirUpdate_AutoFlush) {
 
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
-  ASSERT_EQ(rec->id, dir_pid.value);
+  ASSERT_EQ(rec->rid, dir_pid.value);
   DirPayload *payload = (DirPayload *)rec->payload;
   ASSERT_EQ(payload->entry_idx, (uint32_t)3);
   ASSERT_EQ(payload->free_slots, (uint16_t)7);
@@ -548,12 +548,12 @@ TEST_F(LogManagerTests, DirUpdate_MultipleLSNOffsets) {
     yase::PageId dir_pid(1, i);
     uint64_t pre_lsn = lm->GetCurrentLSN();
 
-    bool success = lm->LogDirUpdate(dir_pid, i, (uint16_t)(10 - i), true, i % 2 == 0);
+    bool success = lm->LogDirUpdate(0, dir_pid, i, (uint16_t)(10 - i), true, i % 2 == 0);
     ASSERT_TRUE(success);
 
     yase::LogRecord *rec = (yase::LogRecord *)(lm->logbuf + pre_lsn);
     ASSERT_EQ(rec->type, yase::LogRecord::DirUpdate);
-    ASSERT_EQ(rec->id, dir_pid.value);
+    ASSERT_EQ(rec->rid, dir_pid.value);
     ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
     ASSERT_EQ(rec->GetChecksum(), pre_lsn);
 
@@ -578,7 +578,7 @@ TEST_F(LogManagerTests, InsertOneFlush) {
 
   // Fake RID
   yase::RID rid(100);
-  bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
   // Durable LSN should remain 0 - no flush yet
@@ -596,24 +596,22 @@ TEST_F(LogManagerTests, FlushDuringInsert) {
   static const uint32_t kRecordSize = 128;
   NewLogManager();
 
-  // size_per_rec = sizeof(LogRecord) + sizeof(LSN) + kRecordSize = 16 + 8 + 128 = 152 bytes
-  // floor(1MB / 152) = floor(1048576 / 152) = 6898
-  // Insert 6898 records, shouldn't trigger flush
-  for (uint32_t i = 0; i < 6898; ++i) {
-    // Fake RID
+  uint64_t size_per_rec = sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN) + kRecordSize;
+  uint64_t nrecs_on_flush = 1024 * 1024 / size_per_rec;
+
+  // Insert nrecs_on_flush records — buffer fills but auto-flush should not trigger yet
+  for (uint32_t i = 0; i < nrecs_on_flush; ++i) {
     yase::RID rid(i);
-    bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+    bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
   }
   ASSERT_EQ(lm->GetDurableLSN(), 0);
 
   // Insert one more, should trigger a flush
   yase::RID rid(500);
-  bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
-  uint64_t size_per_rec = sizeof(yase::LogRecord) + sizeof(yase::LogManager::LSN) + kRecordSize;
-  uint64_t nrecs_on_flush = 1024 * 1024 / size_per_rec;
   ASSERT_EQ(lm->GetDurableLSN(), nrecs_on_flush * size_per_rec);
 
   // Issue a final flush
@@ -670,7 +668,7 @@ TEST_F(LogManagerTests, Flush_MultipleCycles) {
   uint64_t prev_durable_lsn = 0;
   for (uint32_t cycle = 0; cycle < 3; ++cycle) {
     yase::RID rid(cycle);
-    bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+    bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
 
     uint64_t expected_durable = lm->GetCurrentLSN();
@@ -695,7 +693,7 @@ TEST_F(LogManagerTests, FlushUponCommit) {
   // Get a transaction to insert something
   Transaction t;
   yase::RID rid(100);
-  bool success = lm->LogUpdate(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogUpdate(t.GetTimestamp(), rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
   ASSERT_EQ(lm->durable_lsn, 0);
   uint32_t rec_size = sizeof(LogRecord) + sizeof(LogManager::LSN) + kRecordSize;
@@ -718,13 +716,13 @@ TEST_F(LogManagerTests, FullCommitSequence) {
   uint32_t commit_rec_size = sizeof(LogRecord) + sizeof(LogManager::LSN);
   uint32_t end_rec_size    = sizeof(LogRecord) + sizeof(LogManager::LSN);
 
-  bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogInsert(tid, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
   // Verify Insert record before commit
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::Insert);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->payload_size, kRecordSize);
   ASSERT_EQ(rec->GetChecksum(), 0);
 
@@ -739,7 +737,7 @@ TEST_F(LogManagerTests, FullCommitSequence) {
   ASSERT_EQ(lm->logbuf_offset, end_rec_size);
   rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::End);
-  ASSERT_EQ(rec->id, tid);
+  ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->GetChecksum(), lm->GetDurableLSN());
   ASSERT_EQ(lm->GetCurrentLSN(), lm->GetDurableLSN() + end_rec_size);
@@ -758,13 +756,13 @@ TEST_F(LogManagerTests, FullAbortSequence) {
   uint32_t abort_rec_size  = sizeof(LogRecord) + sizeof(LogManager::LSN);
   uint32_t end_rec_size    = sizeof(LogRecord) + sizeof(LogManager::LSN);
 
-  bool success = lm->LogInsert(rid, tls_rec_arena, kRecordSize);
+  bool success = lm->LogInsert(tid, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
   // Verify Insert record before abort
   yase::LogRecord *rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::Insert);
-  ASSERT_EQ(rec->id, rid.value);
+  ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->payload_size, kRecordSize);
   ASSERT_EQ(rec->GetChecksum(), 0);
 
@@ -779,7 +777,7 @@ TEST_F(LogManagerTests, FullAbortSequence) {
   ASSERT_EQ(lm->logbuf_offset, end_rec_size);
   rec = (yase::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::End);
-  ASSERT_EQ(rec->id, tid);
+  ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->GetChecksum(), lm->GetDurableLSN());
   ASSERT_EQ(lm->GetCurrentLSN(), lm->GetDurableLSN() + end_rec_size);
@@ -797,13 +795,13 @@ void insert_log(uint32_t thread_id, yase::LogManager *log) {
     yase::RID rid(i);
     int op = i % 3;
     if (op == 0) {
-      bool success = log->LogInsert(rid, tls_rec_arena, kRecordSize);
+      bool success = log->LogInsert(0, rid, tls_rec_arena, kRecordSize);
       ASSERT_TRUE(success);
     } else if (op == 1) {
-      bool success = log->LogUpdate(rid, tls_rec_arena, kRecordSize);
+      bool success = log->LogUpdate(0, rid, tls_rec_arena, kRecordSize);
       ASSERT_TRUE(success);
     } else {
-      bool success = log->LogDelete(rid);
+      bool success = log->LogDelete(0, rid);
       ASSERT_TRUE(success);
     }
   }
@@ -845,7 +843,7 @@ TEST_F(LogManagerTests, ConcurrentFlush) {
   // Fill buffer with records so threads have something to flush
   for (uint32_t i = 0; i < 100; ++i) {
     yase::RID rid(i);
-    ASSERT_TRUE(lm->LogInsert(rid, tls_rec_arena, kRecordSize));
+    ASSERT_TRUE(lm->LogInsert(0, rid, tls_rec_arena, kRecordSize));
   }
 
   std::vector<std::thread *> threads;
@@ -867,10 +865,10 @@ void mixed_log(yase::LogManager *log) {
   for (uint32_t i = 0; i < kAutoFlushOps; ++i) {
     yase::RID rid(i);
     if (i % 2 == 0) {
-      bool success = log->LogInsert(rid, tls_rec_arena, kRecordSize);
+      bool success = log->LogInsert(0, rid, tls_rec_arena, kRecordSize);
       ASSERT_TRUE(success);
     } else {
-      bool success = log->LogDelete(rid);
+      bool success = log->LogDelete(0, rid);
       ASSERT_TRUE(success);
     }
   }
@@ -906,3 +904,36 @@ int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+
+// Here's everything done so far that supports Immediate Update recovery:
+//
+//   WAL compliance — log before every data modification:
+//   - Table::Insert — AllocateSlot → LogInsert → WriteSlot ✓
+//   - Table::Update — LogUpdate → Update ✓
+//   - Table::Delete — LogDelete → Delete ✓
+//   - File::AllocatePage — LogDirUpdate → set entry ✓
+//   - File::DeallocatePage — LogDirUpdate → set entry ✓
+//   - File::ScavengePage — LogDirUpdate → set entry ✓
+//   - Table::Insert dir update — LogDirUpdate → decrement free_slots ✓
+//   - Table::Delete dir update — LogDirUpdate → increment free_slots ✓
+//
+//   Log is always ahead of pages on disk:
+//   - Buffer manager eviction flushes log before flushing dirty page ✓
+//   - Buffer manager destructor flushes log before flushing all dirty pages ✓
+//
+//   Transaction lifecycle logged and flushed:
+//   - Transaction::Commit — LogCommit → Flush → LogEnd ✓
+//   - Transaction::Abort — LogAbort → Flush → LogEnd ✓
+//
+//   Log record types defined:
+//   - Insert, Update, Delete, Commit, Abort, End, DirUpdate ✓
+//
+//   ---
+//   What's still missing for Immediate Update recovery:
+//
+//   1. No TID in data records — can't link Insert/Update/Delete/DirUpdate to their transaction
+//   2. No before-images — can't undo Update, Delete, or DirUpdate
+//   3. O_TRUNC on Initialize — log is wiped on restart, recovery can't read it
+//
+//   These three are the remaining logging gaps before recovery can be written.

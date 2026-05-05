@@ -94,7 +94,7 @@ TEST_F(FileTests, InitPageCount) {
 // the data page has record_count=0 and the correct record_size
 TEST_F(FileTests, AllocatePage) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_EQ(file->GetPageCount(), 1u);
   ASSERT_EQ(file->GetDir()->GetPageCount(), 1u);
@@ -111,7 +111,7 @@ TEST_F(FileTests, AllocateMultiple) {
   NewFile();
   static const uint32_t kPages = 5;
   for (uint32_t i = 0; i < kPages; ++i) {
-    yase::PageId pid = file->AllocatePage();
+    yase::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
     ASSERT_EQ(pid.GetPageNum(), i);
   }
@@ -122,7 +122,7 @@ TEST_F(FileTests, AllocateMultiple) {
 // created=true, and free_slots equal to DataPage::GetCapacity(record_size)
 TEST_F(FileTests, AllocateDirectoryEntry) {
   NewFile();
-  file->AllocatePage();
+  file->AllocatePage(0);
   // Verify directory entry flags via PageExists (true) and free_slots via
   // pinning the dir page directly
   auto *bm = yase::BufferManager::Get();
@@ -144,7 +144,7 @@ TEST_F(FileTests, AllocateDirectoryEntry) {
 // DeallocatePage with a default-constructed (truly invalid) PageId returns false
 TEST_F(FileTests, DeallocateDefaultPid) {
   NewFile();
-  bool success = file->DeallocatePage(yase::PageId());
+  bool success = file->DeallocatePage(yase::PageId(), 0);
   ASSERT_FALSE(success);
 }
 
@@ -152,18 +152,18 @@ TEST_F(FileTests, DeallocateDefaultPid) {
 TEST_F(FileTests, DeallocateInvalidPage) {
   NewFile();
   yase::PageId pid(file->GetId(), 1000);
-  ASSERT_FALSE(file->DeallocatePage(pid));
+  ASSERT_FALSE(file->DeallocatePage(pid, 0));
   yase::PageId pid2(1000, 1000);
-  ASSERT_FALSE(file->DeallocatePage(pid2));
+  ASSERT_FALSE(file->DeallocatePage(pid2, 0));
 }
 
 // Physical page count in both data and dir BaseFiles is unchanged after dealloc
 // (dealloc only updates the directory entry, it does not remove the raw page)
 TEST_F(FileTests, DeallocatePageCount) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
-  ASSERT_TRUE(file->DeallocatePage(pid));
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_EQ(file->GetPageCount(), 1u);
   ASSERT_EQ(file->GetDir()->GetPageCount(), 1u);
 }
@@ -171,18 +171,18 @@ TEST_F(FileTests, DeallocatePageCount) {
 // DeallocatePage on the same pid twice: first call succeeds, second returns false
 TEST_F(FileTests, DeallocateTwoSame) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
-  ASSERT_TRUE(file->DeallocatePage(pid));
-  ASSERT_FALSE(file->DeallocatePage(pid));
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
+  ASSERT_FALSE(file->DeallocatePage(pid, 0));
 }
 
 // After DeallocatePage, PageExists on that pid returns false
 TEST_F(FileTests, DeallocatePageExists) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
-  ASSERT_TRUE(file->DeallocatePage(pid));
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
 }
 
@@ -199,7 +199,7 @@ TEST_F(FileTests, PageExistsInvalidPid) {
 // PageExists returns true immediately after AllocatePage
 TEST_F(FileTests, PageExistsAfterAlloc) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->PageExists(pid));
 }
@@ -207,8 +207,8 @@ TEST_F(FileTests, PageExistsAfterAlloc) {
 // PageExists returns false after DeallocatePage
 TEST_F(FileTests, PageExistsAfterDealloc) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
-  ASSERT_TRUE(file->DeallocatePage(pid));
+  yase::PageId pid = file->AllocatePage(0);
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
 }
 
@@ -226,25 +226,25 @@ TEST_F(FileTests, PageExistsOutOfRange) {
 // ScavengePage on a fresh file with no pages returns an invalid PageId
 TEST_F(FileTests, NewFileNoScavenge) {
   NewFile();
-  ASSERT_FALSE(file->ScavengePage().IsValid());
+  ASSERT_FALSE(file->ScavengePage(0).IsValid());
 }
 
 // ScavengePage after allocate+deallocate returns the same pid that was freed
 TEST_F(FileTests, Scavenge) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
-  ASSERT_TRUE(file->DeallocatePage(pid));
-  yase::PageId spid = file->ScavengePage();
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
+  yase::PageId spid = file->ScavengePage(0);
   ASSERT_EQ(spid.value, pid.value);
 }
 
 // AllocatePage reuses the scavenged slot instead of creating a new page
 TEST_F(FileTests, ScavengeAlloc) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
-  ASSERT_TRUE(file->DeallocatePage(pid));
-  yase::PageId apid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
+  yase::PageId apid = file->AllocatePage(0);
   ASSERT_EQ(apid.value, pid.value);
 }
 
@@ -254,17 +254,17 @@ TEST_F(FileTests, ScavengeAllAllocated) {
   // Allocate several pages without deallocating any
   static const uint32_t kPages = 3;
   for (uint32_t i = 0; i < kPages; ++i) {
-    ASSERT_TRUE(file->AllocatePage().IsValid());
+    ASSERT_TRUE(file->AllocatePage(0).IsValid());
   }
-  ASSERT_FALSE(file->ScavengePage().IsValid());
+  ASSERT_FALSE(file->ScavengePage(0).IsValid());
 }
 
 // After ScavengePage, PageExists on the returned pid returns true
 TEST_F(FileTests, ScavengeUpdatesExists) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
-  ASSERT_TRUE(file->DeallocatePage(pid));
-  yase::PageId spid = file->ScavengePage();
+  yase::PageId pid = file->AllocatePage(0);
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
+  yase::PageId spid = file->ScavengePage(0);
   ASSERT_TRUE(spid.IsValid());
   ASSERT_TRUE(file->PageExists(spid));
 }
@@ -276,12 +276,12 @@ TEST_F(FileTests, ScavengeUpdatesExists) {
 // Full alloc→exists→dealloc→not-exists→scavenge→exists cycle across one page
 TEST_F(FileTests, AllocDeallocPageExists) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->PageExists(pid));
-  ASSERT_TRUE(file->DeallocatePage(pid));
+  ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
-  yase::PageId spid = file->ScavengePage();
+  yase::PageId spid = file->ScavengePage(0);
   ASSERT_EQ(spid.value, pid.value);
   ASSERT_TRUE(file->PageExists(spid));
 }
@@ -292,9 +292,9 @@ TEST_F(FileTests, AllocDeallocCycle) {
   NewFile();
   static const uint32_t kCycles = 5;
   for (uint32_t i = 0; i < kCycles; ++i) {
-    yase::PageId pid = file->AllocatePage();
+    yase::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
-    ASSERT_TRUE(file->DeallocatePage(pid));
+    ASSERT_TRUE(file->DeallocatePage(pid, 0));
   }
   // Every allocation after the first should have been scavenged;
   // raw page count must equal 1 (only the initial page was ever created)
@@ -310,7 +310,7 @@ static const uint32_t kAllocs  = 10;
 
 void MultiThreadCreate(yase::File &file) {
   for (uint32_t i = 0; i < kAllocs; ++i) {
-    ASSERT_TRUE(file.AllocatePage().IsValid());
+    ASSERT_TRUE(file.AllocatePage(0).IsValid());
   }
   ASSERT_EQ(file.GetPageCount(), kAllocs);
 
@@ -318,7 +318,7 @@ void MultiThreadCreate(yase::File &file) {
   for (uint32_t i = 0; i < kThreads; ++i) {
     threads.push_back(std::thread([&](uint32_t) {
       for (uint32_t j = 0; j < kAllocs; ++j) {
-        ASSERT_TRUE(file.AllocatePage().IsValid());
+        ASSERT_TRUE(file.AllocatePage(0).IsValid());
       }
     }, i));
   }
@@ -339,7 +339,7 @@ void MultiThreadDealloc(yase::File &file) {
     threads.push_back(std::thread([&](uint32_t thread_idx) {
       for (uint32_t j = 0; j < kAllocs; ++j) {
         yase::PageId pid(file.GetId(), thread_idx * kAllocs + j);
-        ASSERT_TRUE(file.DeallocatePage(pid));
+        ASSERT_TRUE(file.DeallocatePage(pid, 0));
       }
     }, i));
   }
@@ -408,7 +408,7 @@ TEST_F(FileTests, ConcurrentAllocPageExists) {
   static const uint32_t kPreAlloc = 5;
   std::vector<yase::PageId> pre_pids;
   for (uint32_t i = 0; i < kPreAlloc; ++i) {
-    pre_pids.push_back(file->AllocatePage());
+    pre_pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pre_pids[i].IsValid());
   }
 
@@ -417,7 +417,7 @@ TEST_F(FileTests, ConcurrentAllocPageExists) {
   for (uint32_t i = 0; i < 4; ++i) {
     threads.push_back(std::thread([&]() {
       for (uint32_t j = 0; j < 3; ++j) {
-        file->AllocatePage();
+        file->AllocatePage(0);
       }
     }));
   }
@@ -438,7 +438,7 @@ TEST_F(FileTests, ConcurrentAllocDealloc) {
   // Pre-allocate all pages so dealloc threads have something to work on
   std::vector<yase::PageId> pids;
   for (uint32_t i = 0; i < kWorkers * kPagesPerThread; ++i) {
-    pids.push_back(file->AllocatePage());
+    pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pids[i].IsValid());
   }
 
@@ -446,7 +446,7 @@ TEST_F(FileTests, ConcurrentAllocDealloc) {
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&, i]() {
       for (uint32_t j = 0; j < kPagesPerThread; ++j) {
-        file->DeallocatePage(pids[i * kPagesPerThread + j]);
+        file->DeallocatePage(pids[i * kPagesPerThread + j], 0);
       }
     }));
   }
@@ -461,7 +461,7 @@ TEST_F(FileTests, ConcurrentAllocDealloc) {
 // the rest return false; the page does not exist after join
 TEST_F(FileTests, ConcurrentDeallocContention) {
   NewFile();
-  yase::PageId pid = file->AllocatePage();
+  yase::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -469,7 +469,7 @@ TEST_F(FileTests, ConcurrentDeallocContention) {
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&]() {
-      if (file->DeallocatePage(pid)) {
+      if (file->DeallocatePage(pid, 0)) {
         success_count.fetch_add(1);
       }
     }));
@@ -489,9 +489,9 @@ TEST_F(FileTests, ConcurrentScavengeContention) {
 
   // Allocate and immediately deallocate kPages pages so all are scavengeable
   for (uint32_t i = 0; i < kPages; ++i) {
-    yase::PageId pid = file->AllocatePage();
+    yase::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
-    ASSERT_TRUE(file->DeallocatePage(pid));
+    ASSERT_TRUE(file->DeallocatePage(pid, 0));
   }
 
   // kWorkers threads all call ScavengePage at the same time
@@ -499,7 +499,7 @@ TEST_F(FileTests, ConcurrentScavengeContention) {
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&, i]() {
-      results[i] = file->ScavengePage();
+      results[i] = file->ScavengePage(0);
     }));
   }
   for (auto &t : threads) t.join();
@@ -529,7 +529,7 @@ TEST_F(FileTests, ConcurrentMixedContention) {
   // Seed the file with pages so threads have something to work with
   std::vector<yase::PageId> pids;
   for (uint32_t i = 0; i < kPreAlloc; ++i) {
-    pids.push_back(file->AllocatePage());
+    pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pids[i].IsValid());
   }
 
@@ -537,17 +537,17 @@ TEST_F(FileTests, ConcurrentMixedContention) {
 
   // Allocator thread — AllocatePage internally handles scavenging
   threads.push_back(std::thread([&]() {
-    for (uint32_t i = 0; i < kOpsPerThread; ++i) file->AllocatePage();
+    for (uint32_t i = 0; i < kOpsPerThread; ++i) file->AllocatePage(0);
   }));
   // Deallocator A — works on the seeded pages cyclically
   threads.push_back(std::thread([&]() {
     for (uint32_t i = 0; i < kOpsPerThread; ++i)
-      file->DeallocatePage(pids[i % kPreAlloc]);
+      file->DeallocatePage(pids[i % kPreAlloc], 0);
   }));
   // Deallocator B — same pages, contends with deallocator A and the allocator
   threads.push_back(std::thread([&]() {
     for (uint32_t i = 0; i < kOpsPerThread; ++i)
-      file->DeallocatePage(pids[i % kPreAlloc]);
+      file->DeallocatePage(pids[i % kPreAlloc], 0);
   }));
   // Reader thread — PageExists must never crash regardless of concurrent mutations
   threads.push_back(std::thread([&]() {

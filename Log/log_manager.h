@@ -19,14 +19,16 @@ struct LogRecord {
     DirUpdate, // Directory page free_slots update
   };
 
-  // Will represent a TID if this is a commit/abort/end record; otherwise an RID
-  uint64_t id;
+  // RID of the record being modified; unused (0) for commit/abort/end records
+  uint64_t rid;
+  // Transaction ID that wrote this record
+  uint64_t tid;
   Type type;
   uint32_t payload_size;
   char payload[0];
 
-  LogRecord(uint64_t id, Type type, uint32_t payload_size)
-      : id(id), type(type), payload_size(payload_size) {}
+  LogRecord(uint64_t rid, uint64_t tid, Type type, uint32_t payload_size)
+      : rid(rid), tid(tid), type(type), payload_size(payload_size) {}
 
   // Checksum (record LSN) follows the payload
   inline uint64_t GetChecksum() {
@@ -70,24 +72,30 @@ struct LogManager {
   inline static void Initialize(const char *log_filename, uint32_t logbuf_mb) {
     LogManager::instance = new LogManager(log_filename, logbuf_mb);
   }
-  inline static void Uninitialize() { delete instance; instance = nullptr; }
+  inline static void Uninitialize() {
+    delete instance;
+    instance = nullptr;
+  }
   inline static LogManager *Get() { return instance; }
 
   // Log an insert operation
+  // @tid: ID of the transaction performing the insert
   // @rid: RID of the new record
   // @record: new record
   // @length: size of the data record
-  bool LogInsert(RID rid, const char *record, uint32_t length);
+  bool LogInsert(uint64_t tid, RID rid, const char *record, uint32_t length);
 
   // Log an update operation
+  // @tid: ID of the transaction performing the update
   // @rid: RID of the updated record
   // @record: pointer to new record value (i.e., after-image)
   // @length: size of the data record
-  bool LogUpdate(RID rid, const char *record, uint32_t length);
+  bool LogUpdate(uint64_t tid, RID rid, const char *record, uint32_t length);
 
   // Log a delete operation
+  // @tid: ID of the transaction performing the delete
   // @rid: RID of the deleted record
-  bool LogDelete(RID rid);
+  bool LogDelete(uint64_t tid, RID rid);
 
   // Log a commit operation
   // @tid: ID of the committing transaction
@@ -102,13 +110,14 @@ struct LogManager {
   bool LogEnd(uint64_t tid);
 
   // Log a directory page entry update
+  // @tid: ID of the transaction performing the update
   // @dir_pid: PageId of the directory page being modified
   // @entry_idx: index of the entry within the directory page
   // @new_free_slots: after-image value of free_slots
   // @allocated: after-image value of allocated
   // @created: after-image value of created
-  bool LogDirUpdate(PageId dir_pid, uint32_t entry_idx, uint16_t new_free_slots,
-                    bool allocated, bool created);
+  bool LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
+                    uint16_t new_free_slots, bool allocated, bool created);
 
   // Return the durable LSN
   inline LSN GetDurableLSN() { return durable_lsn; }

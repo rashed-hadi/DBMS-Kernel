@@ -53,7 +53,7 @@ void SkipLockedBench::Load() {
     char record[64];
 
     // insert into table
-    RID rid = table->Insert(record);
+    RID rid = table->Insert(nullptr, record);
     if (!rid.IsValid()) {
       LOG(ERROR) << "Load Failed invalid id";
       abort();
@@ -148,7 +148,7 @@ bool SkipLockedBench::TxUpdate() {
 
   // update in table
   char new_record[64];
-  if (!table->Update(rid, new_record)) {
+  if (!table->Update(&tx, rid, new_record)) {
     tx.Abort();
     lm->ReleaseLock(&tx, rid);
     return false;
@@ -194,7 +194,7 @@ bool SkipLockedBench::TxScan() {
     if (aquired == true) {
       aquired_any = true;
       char new_record[64];
-      table->Update(rid, new_record);
+      table->Update(&tx, rid, new_record);
     }
   }
 

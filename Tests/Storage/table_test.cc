@@ -95,7 +95,7 @@ TEST_F(TableTests, InitFileOnDisk) {
 TEST_F(TableTests, InsertReturnsValidRID) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 }
 
@@ -104,7 +104,7 @@ TEST_F(TableTests, InsertSlotSequential) {
   NewTable();
   for (uint32_t i = 0; i < 5; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert((char *)&val);
+    yase::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     ASSERT_EQ(rid.GetSlotId(), i);
   }
@@ -115,7 +115,7 @@ TEST_F(TableTests, InsertPageNumMatch) {
   NewTable();
   uint32_t expected_page = table->next_free_pid.GetPageNum();
   uint64_t val = 0;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_EQ(rid.GetPageNum(), expected_page);
 }
@@ -124,7 +124,7 @@ TEST_F(TableTests, InsertPageNumMatch) {
 TEST_F(TableTests, InsertReadback) {
   NewTable();
   uint64_t val = 0xDEADBEEF;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   uint64_t out = 0;
   ASSERT_TRUE(table->Read(rid, &out));
@@ -137,7 +137,7 @@ TEST_F(TableTests, InsertFillPage) {
   uint16_t cap = yase::DataPage::GetCapacity(kRecordSize);
   for (uint16_t i = 0; i < cap; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert((char *)&val);
+    yase::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     ASSERT_EQ(rid.GetSlotId(), i);
     ASSERT_EQ(rid.GetPageNum(), 0u);
@@ -152,10 +152,10 @@ TEST_F(TableTests, InsertPageOverflow) {
   uint16_t cap = yase::DataPage::GetCapacity(kRecordSize);
   for (uint16_t i = 0; i < cap; ++i) {
     uint64_t val = i;
-    table->Insert((char *)&val);
+    table->Insert(nullptr, (char *)&val);
   }
   uint64_t val = 999;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_EQ(rid.GetPageNum(), 1u);
   ASSERT_EQ(rid.GetSlotId(), 0u);
@@ -167,7 +167,7 @@ TEST_F(TableTests, InsertDirectoryFreeSlots) {
   static const uint32_t kInserts = 5;
   for (uint32_t i = 0; i < kInserts; ++i) {
     uint64_t val = i;
-    table->Insert((char *)&val);
+    table->Insert(nullptr, (char *)&val);
   }
   auto *bm = yase::BufferManager::Get();
   yase::PageId dir_pid(table->file.GetDir()->GetId(), 0);
@@ -201,9 +201,9 @@ TEST_F(TableTests, ReadNonExistentPage) {
 TEST_F(TableTests, ReadDeletedRecord) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
-  ASSERT_TRUE(table->Delete(rid));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
   ASSERT_FALSE(table->Read(rid, &out));
 }
@@ -215,7 +215,7 @@ TEST_F(TableTests, ReadMultipleRecords) {
   std::vector<yase::RID> rids;
   for (uint32_t i = 0; i < kRecords; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert((char *)&val);
+    yase::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     rids.push_back(rid);
   }
@@ -233,40 +233,40 @@ TEST_F(TableTests, ReadMultipleRecords) {
 // Delete with a default-constructed (invalid) RID returns false
 TEST_F(TableTests, DeleteInvalidRID) {
   NewTable();
-  ASSERT_FALSE(table->Delete(yase::RID()));
+  ASSERT_FALSE(table->Delete(nullptr, yase::RID()));
 }
 
 // Delete on a slot that was never occupied returns false
 TEST_F(TableTests, DeleteEmptySlot) {
   NewTable();
   yase::RID rid(yase::PageId(table->GetFileId(), 0), 0);
-  ASSERT_FALSE(table->Delete(rid));
+  ASSERT_FALSE(table->Delete(nullptr, rid));
 }
 
 // Insert then Delete the same record returns true
 TEST_F(TableTests, DeleteAfterInsert) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
-  ASSERT_TRUE(table->Delete(rid));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
 }
 
 // Deleting the same record twice: first call returns true, second returns false
 TEST_F(TableTests, DeleteTwice) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
-  ASSERT_TRUE(table->Delete(rid));
-  ASSERT_FALSE(table->Delete(rid));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
+  ASSERT_FALSE(table->Delete(nullptr, rid));
 }
 
 // After Delete, the directory entry free_slots for that page is incremented by 1
 TEST_F(TableTests, DeleteFreeSlotsUpdate) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
   auto *bm = yase::BufferManager::Get();
@@ -278,7 +278,7 @@ TEST_F(TableTests, DeleteFreeSlotsUpdate) {
   uint16_t before = dir_page->GetDirPage()->entries[0].free_slots;
   bm->UnpinPage(dir_page);
 
-  ASSERT_TRUE(table->Delete(rid));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
 
   // capture free_slots after delete
   dir_page = bm->PinPage(dir_pid);
@@ -293,9 +293,9 @@ TEST_F(TableTests, DeleteFreeSlotsUpdate) {
 TEST_F(TableTests, DeleteReadAfter) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
-  ASSERT_TRUE(table->Delete(rid));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
   ASSERT_FALSE(table->Read(rid, &out));
 }
@@ -308,7 +308,7 @@ TEST_F(TableTests, DeleteReadAfter) {
 TEST_F(TableTests, UpdateInvalidRID) {
   NewTable();
   uint64_t val = 42;
-  ASSERT_FALSE(table->Update(yase::RID(), (char *)&val));
+  ASSERT_FALSE(table->Update(nullptr, yase::RID(), (char *)&val));
 }
 
 // Update on a slot that was never occupied returns false
@@ -316,17 +316,17 @@ TEST_F(TableTests, UpdateEmptySlot) {
   NewTable();
   yase::RID rid(yase::PageId(table->GetFileId(), 0), 0);
   uint64_t val = 42;
-  ASSERT_FALSE(table->Update(rid, (char *)&val));
+  ASSERT_FALSE(table->Update(nullptr, rid, (char *)&val));
 }
 
 // Insert then Update the record; subsequent Read returns the new value
 TEST_F(TableTests, UpdateAfterInsert) {
   NewTable();
   uint64_t original = 10;
-  yase::RID rid = table->Insert((char *)&original);
+  yase::RID rid = table->Insert(nullptr, (char *)&original);
   ASSERT_TRUE(rid.IsValid());
   uint64_t updated = 999;
-  ASSERT_TRUE(table->Update(rid, (char *)&updated));
+  ASSERT_TRUE(table->Update(nullptr, rid, (char *)&updated));
   uint64_t out = 0;
   ASSERT_TRUE(table->Read(rid, &out));
   ASSERT_EQ(out, updated);
@@ -338,11 +338,11 @@ TEST_F(TableTests, UpdateDoesNotAffectOthers) {
   uint64_t vals[3] = {10, 20, 30};
   yase::RID rids[3];
   for (int i = 0; i < 3; ++i) {
-    rids[i] = table->Insert((char *)&vals[i]);
+    rids[i] = table->Insert(nullptr, (char *)&vals[i]);
     ASSERT_TRUE(rids[i].IsValid());
   }
   uint64_t updated = 999;
-  ASSERT_TRUE(table->Update(rids[1], (char *)&updated));
+  ASSERT_TRUE(table->Update(nullptr, rids[1], (char *)&updated));
   uint64_t out = 0;
   ASSERT_TRUE(table->Read(rids[1], &out));
   ASSERT_EQ(out, updated);
@@ -372,7 +372,7 @@ GTEST_TEST(Table, SimpleTableTest) {
   for (uint32_t p = 0; p < kDataSize / PAGE_SIZE; ++p) {
     for (uint64_t i = 0; i < max_nrecs_per_page; ++i) {
       char *record = (char *)&i;
-      yase::RID rid = table.Insert(record);
+      yase::RID rid = table.Insert(nullptr, record);
       ASSERT_TRUE(rid.IsValid());
       ASSERT_EQ(rid.GetSlotId(), i % max_nrecs_per_page);
       ASSERT_EQ(rid.GetPageNum(), p);
@@ -390,7 +390,7 @@ GTEST_TEST(Table, SimpleTableTest) {
       ASSERT_EQ(value, i);
 
       if (i % 2 == 0) {
-        success = table.Delete(rid);
+        success = table.Delete(nullptr, rid);
         ASSERT_TRUE(success);
         ++deleted;
       }
@@ -402,7 +402,7 @@ GTEST_TEST(Table, SimpleTableTest) {
     uint64_t v = i + 27;
     char *record = (char *)&v;
     yase::RID rid(yase::PageId(table.GetFileId(), p), i);
-    bool success = table.Update(rid, record);
+    bool success = table.Update(nullptr, rid, record);
     ASSERT_TRUE(success);
 
     success = table.Read(rid, record);
@@ -411,7 +411,7 @@ GTEST_TEST(Table, SimpleTableTest) {
 
   for (uint64_t i = 0; i < deleted; ++i) {
     char *record = (char *)&i;
-    yase::RID r = table.Insert(record);
+    yase::RID r = table.Insert(nullptr, record);
     ASSERT_TRUE(r.IsValid());
   }
   yase::BufferManager::Uninitialize();
@@ -422,12 +422,12 @@ GTEST_TEST(Table, SimpleTableTest) {
 TEST_F(TableTests, InsertDeleteInsertSlotReuse) {
   NewTable();
   uint64_t val = 10;
-  yase::RID first = table->Insert((char *)&val);
+  yase::RID first = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(first.IsValid());
-  ASSERT_TRUE(table->Delete(first));
+  ASSERT_TRUE(table->Delete(nullptr, first));
 
   uint64_t val2 = 20;
-  yase::RID second = table->Insert((char *)&val2);
+  yase::RID second = table->Insert(nullptr, (char *)&val2);
   ASSERT_TRUE(second.IsValid());
   ASSERT_EQ(second.GetPageNum(), first.GetPageNum());
   ASSERT_EQ(second.GetSlotId(), first.GetSlotId());
@@ -443,7 +443,7 @@ TEST_F(TableTests, MultiPageInsertRead) {
   std::vector<yase::RID> rids;
   for (uint32_t i = 0; i < total; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert((char *)&val);
+    yase::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     rids.push_back(rid);
   }
@@ -470,7 +470,7 @@ TEST_F(TableTests, ConcurrentInsert) {
     threads.push_back(std::thread([&, i]() {
       for (uint32_t j = 0; j < kInsertsPerThread; ++j) {
         uint64_t val = i * 1000 + j;
-        yase::RID rid = table->Insert((char *)&val);
+        yase::RID rid = table->Insert(nullptr, (char *)&val);
         ASSERT_TRUE(rid.IsValid());
         results[i].push_back(rid);
       }
@@ -491,7 +491,7 @@ TEST_F(TableTests, ConcurrentInsert) {
 TEST_F(TableTests, ConcurrentRead) {
   NewTable();
   uint64_t val = 0xCAFEBABE;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kReaders = 8;
@@ -515,14 +515,14 @@ TEST_F(TableTests, ConcurrentDelete) {
   std::vector<yase::RID> rids;
   for (uint32_t i = 0; i < kWorkers * kPerThread; ++i) {
     uint64_t val = i;
-    rids.push_back(table->Insert((char *)&val));
+    rids.push_back(table->Insert(nullptr, (char *)&val));
     ASSERT_TRUE(rids[i].IsValid());
   }
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&, i]() {
       for (uint32_t j = 0; j < kPerThread; ++j) {
-        ASSERT_TRUE(table->Delete(rids[i * kPerThread + j]));
+        ASSERT_TRUE(table->Delete(nullptr, rids[i * kPerThread + j]));
       }
     }));
   }
@@ -542,7 +542,7 @@ TEST_F(TableTests, ConcurrentUpdate) {
   std::vector<yase::RID> rids;
   for (uint32_t i = 0; i < kWorkers * kPerThread; ++i) {
     uint64_t val = 0;
-    rids.push_back(table->Insert((char *)&val));
+    rids.push_back(table->Insert(nullptr, (char *)&val));
     ASSERT_TRUE(rids[i].IsValid());
   }
   std::vector<std::thread> threads;
@@ -550,7 +550,7 @@ TEST_F(TableTests, ConcurrentUpdate) {
     threads.push_back(std::thread([&, i]() {
       for (uint32_t j = 0; j < kPerThread; ++j) {
         uint64_t new_val = i * 1000 + j;
-        ASSERT_TRUE(table->Update(rids[i * kPerThread + j], (char *)&new_val));
+        ASSERT_TRUE(table->Update(nullptr, rids[i * kPerThread + j], (char *)&new_val));
       }
     }));
   }
@@ -570,7 +570,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
   NewTable();
   // pre-insert a record so readers have a valid slot to read before the race
   uint64_t pre_val = 0xAAAAAAAA;
-  yase::RID rid = table->Insert((char *)&pre_val);
+  yase::RID rid = table->Insert(nullptr, (char *)&pre_val);
   ASSERT_TRUE(rid.IsValid());
 
   uint64_t new_val = 0xBBBBBBBB;
@@ -580,7 +580,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
   // updater overwrites the record 100 times
   threads.push_back(std::thread([&]() {
     for (int i = 0; i < 100; ++i) {
-      table->Update(rid, (char *)&new_val);
+      table->Update(nullptr, rid, (char *)&new_val);
     }
   }));
 
@@ -606,7 +606,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
 TEST_F(TableTests, ConcurrentDeleteContention) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert((char *)&val);
+  yase::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -614,7 +614,7 @@ TEST_F(TableTests, ConcurrentDeleteContention) {
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&]() {
-      if (table->Delete(rid)) {
+      if (table->Delete(nullptr, rid)) {
         success_count.fetch_add(1);
       }
     }));
@@ -630,7 +630,7 @@ TEST_F(TableTests, ConcurrentDeleteContention) {
 TEST_F(TableTests, ConcurrentUpdateContention) {
   NewTable();
   uint64_t init_val = 0;
-  yase::RID rid = table->Insert((char *)&init_val);
+  yase::RID rid = table->Insert(nullptr, (char *)&init_val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -641,7 +641,7 @@ TEST_F(TableTests, ConcurrentUpdateContention) {
     expected_vals.insert(thread_val);
     threads.push_back(std::thread([&, thread_val]() {
       for (int j = 0; j < 50; ++j) {
-        table->Update(rid, (char *)&thread_val);
+        table->Update(nullptr, rid, (char *)&thread_val);
       }
     }));
   }
@@ -659,7 +659,7 @@ TEST_F(TableTests, ConcurrentMixed) {
   std::vector<yase::RID> rids;
   for (uint32_t i = 0; i < kRecords; ++i) {
     uint64_t val = i;
-    rids.push_back(table->Insert((char *)&val));
+    rids.push_back(table->Insert(nullptr, (char *)&val));
     ASSERT_TRUE(rids[i].IsValid());
   }
 
@@ -669,14 +669,14 @@ TEST_F(TableTests, ConcurrentMixed) {
   threads.push_back(std::thread([&]() {
     for (uint32_t i = 0; i < 20; ++i) {
       uint64_t val = 9000 + i;
-      table->Insert((char *)&val);
+      table->Insert(nullptr, (char *)&val);
     }
   }));
 
   // deleter removes the first half of pre-inserted records
   threads.push_back(std::thread([&]() {
     for (uint32_t i = 0; i < kRecords / 2; ++i) {
-      table->Delete(rids[i]);
+      table->Delete(nullptr, rids[i]);
     }
   }));
 
@@ -684,7 +684,7 @@ TEST_F(TableTests, ConcurrentMixed) {
   threads.push_back(std::thread([&]() {
     for (uint32_t i = kRecords / 2; i < kRecords; ++i) {
       uint64_t val = 0xDEAD;
-      table->Update(rids[i], (char *)&val);
+      table->Update(nullptr, rids[i], (char *)&val);
     }
   }));
 

@@ -32,7 +32,7 @@ LogManager::~LogManager() {
   delete[] logbuf;
 }
 
-bool LogManager::LogInsert(RID rid, const char *record, uint32_t length) {
+bool LogManager::LogInsert(uint64_t tid, RID rid, const char *record, uint32_t length) {
   // null gaurd check
   if (record == nullptr && length > 0) {
     return false;
@@ -55,17 +55,18 @@ bool LogManager::LogInsert(RID rid, const char *record, uint32_t length) {
       return false;
     }
     //retry with flushed buffer
-    return LogInsert(rid, record, length);
+    return LogInsert(tid, rid, record, length);
   }
 
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
   // LogRecord *record_header= (LogRecord *)record_location;
-  // record_header->id = rid.value;
+  // record_header->rid = rid.value;
+  // record_header->tid = tid;
   // record_header->type = LogRecord::Insert;
   // record_header->payload_size = length;
-  LogRecord *record_header = new (record_location) LogRecord(rid.value, LogRecord::Insert, length);
+  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Insert, length);
 
 
   if (memcpy(record_header->payload, record, length) == nullptr) {
@@ -85,7 +86,7 @@ bool LogManager::LogInsert(RID rid, const char *record, uint32_t length) {
   return true;
 }
 
-bool LogManager::LogUpdate(RID rid, const char *record, uint32_t length) {
+bool LogManager::LogUpdate(uint64_t tid, RID rid, const char *record, uint32_t length) {
   // null gaurds check
   if (record == nullptr && length > 0) {
     return false;
@@ -108,16 +109,17 @@ bool LogManager::LogUpdate(RID rid, const char *record, uint32_t length) {
       return false;
     }
     //retry with flushed buffer
-    return LogUpdate(rid, record, length);
+    return LogUpdate(tid, rid, record, length);
   }
 
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  // record_header->id = rid.value;
+  // record_header->rid = rid.value;
+  // record_header->tid = tid;
   // record_header->type = LogRecord::Update;
   // record_header->payload_size = length;
-  LogRecord *record_header = new (record_location) LogRecord(rid.value, LogRecord::Update, length);
+  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Update, length);
 
   if (memcpy(record_header->payload, record, length) == nullptr) {
     LOG(ERROR) << "memcopy failed in log inser";
@@ -136,7 +138,7 @@ bool LogManager::LogUpdate(RID rid, const char *record, uint32_t length) {
   return true;
 }
 
-bool LogManager::LogDelete(RID rid) {
+bool LogManager::LogDelete(uint64_t tid, RID rid) {
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
@@ -154,16 +156,17 @@ bool LogManager::LogDelete(RID rid) {
       return false;
     }
     //retry with flushed buffer
-    return LogDelete(rid);
+    return LogDelete(tid, rid);
   }
 
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  // record_header->id = rid.value;
+  // record_header->rid = rid.value;
+  // record_header->tid = tid;
   // record_header->type = LogRecord::Delete;
   // record_header->payload_size = 0;
-  LogRecord *record_header = new (record_location) LogRecord(rid.value, LogRecord::Delete, 0);
+  LogRecord *record_header = new (record_location) LogRecord(rid.value, tid, LogRecord::Delete, 0);
 
   //write the LSN
   *(LSN *)(record_header->payload) = current_lsn;
@@ -200,10 +203,11 @@ bool LogManager::LogCommit(uint64_t tid) {
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  // record_header->id = tid;
+  // record_header->rid = 0;
+  // record_header->tid = tid;
   // record_header->type = LogRecord::Commit;
   // record_header->payload_size = 0;
-  LogRecord *record_header = new (record_location) LogRecord(tid, LogRecord::Commit, 0);
+  LogRecord *record_header = new (record_location) LogRecord(0, tid, LogRecord::Commit, 0);
 
   //write the LSN
   *(LSN *)(record_header->payload) = current_lsn;
@@ -241,10 +245,11 @@ bool LogManager::LogAbort(uint64_t tid) {
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  //  record_header->id = tid;
+  //  record_header->rid = 0;
+  //  record_header->tid = tid;
   //  record_header->type = LogRecord::Abort;
   //  record_header->payload_size = 0;
-  LogRecord *record_header = new (record_location) LogRecord(tid, LogRecord::Abort, 0);
+  LogRecord *record_header = new (record_location) LogRecord(0, tid, LogRecord::Abort, 0);
 
   //write the LSN
   *(LSN *)(record_header->payload) = current_lsn;
@@ -281,10 +286,11 @@ bool LogManager::LogEnd(uint64_t tid) {
   //write the info to the buffer
   char *record_location = logbuf + logbuf_offset;
 
-  //  record_header->id = tid;
+  //  record_header->rid = 0;
+  //  record_header->tid = tid;
   //  record_header->type = LogRecord::End;
   //  record_header->payload_size = 0;
-  LogRecord *record_header = new (record_location) LogRecord(tid, LogRecord::End, 0);
+  LogRecord *record_header = new (record_location) LogRecord(0, tid, LogRecord::End, 0);
 
   //write the LSN
   *(LSN *)(record_header->payload) = current_lsn;
@@ -325,8 +331,8 @@ bool LogManager::Flush() {
   return true;
 }
 
-bool LogManager::LogDirUpdate(PageId dir_pid, uint32_t entry_idx, uint16_t new_free_slots,
-                              bool allocated, bool created) {
+bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
+                              uint16_t new_free_slots, bool allocated, bool created) {
   if (!dir_pid.IsValid()) {
     return false;
   }
@@ -354,12 +360,12 @@ bool LogManager::LogDirUpdate(PageId dir_pid, uint32_t entry_idx, uint16_t new_f
     if (!Flush()) {
       return false;
     }
-    return LogDirUpdate(dir_pid, entry_idx, new_free_slots, allocated, created);
+    return LogDirUpdate(tid, dir_pid, entry_idx, new_free_slots, allocated, created);
   }
 
   char *record_location = logbuf + logbuf_offset;
-  LogRecord *record_header = new (record_location) LogRecord(dir_pid.value, LogRecord::DirUpdate,
-                                  sizeof(Payload));
+  LogRecord *record_header = new (record_location) LogRecord(dir_pid.value, tid,
+                                  LogRecord::DirUpdate, sizeof(Payload));
 
   // update payload
   Payload *payload = (Payload *)record_header->payload;

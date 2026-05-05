@@ -8,6 +8,9 @@
 
 namespace yase {
 
+// Forward declaration to avoid circular includes
+struct Transaction;
+
 // User-facing table abstraction
 struct Table {
 public:
@@ -15,8 +18,9 @@ public:
   ~Table() {}
 
   // Insert a record to the table, returns the inserted record's RID
+  // @tx: transaction performing the insert
   // @record: pointer to the record
-  RID Insert(const char *record);
+  RID Insert(Transaction *tx, const char *record);
 
   // Read a record with a given RID
   // @rid: RID of the record to be read
@@ -24,13 +28,15 @@ public:
   bool Read(RID rid, void *out_buf);
 
   // Delete a record with the given RID
+  // @tx: transaction performing the delete
   // @rid: RID of the record to be deleted
-  bool Delete(RID rid);
+  bool Delete(Transaction *tx, RID rid);
 
   // Update a record with the given RID, and the new record
+  // @tx: transaction performing the update
   // @rid: RID of the record to be updated
   // @record: pointer to the new record value
-  bool Update(RID rid, const char *record);
+  bool Update(Transaction *tx, RID rid, const char *record);
 
   // Return the ID of the underlying File
   inline int GetFileId() { return file.GetId(); }

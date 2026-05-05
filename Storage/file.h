@@ -15,13 +15,15 @@ struct File : public BaseFile {
   File(std::string name, uint16_t record_size);
 
   // Allocate a new data page
+  // @tid: ID of the transaction performing the allocation
   // Returns the Page ID of the allocated page
   // If no page is allocated, return an invalid PageId
-  PageId AllocatePage();
+  PageId AllocatePage(uint64_t tid);
 
   // Deallocate an existing page
   // @pid: ID of the page to be deallocated
-  bool DeallocatePage(PageId pid);
+  // @tid: ID of the transaction performing the deallocation
+  bool DeallocatePage(PageId pid, uint64_t tid);
 
   // Return a pointer to the dir basefile object
   inline BaseFile *GetDir() { return &dir; }
@@ -31,8 +33,9 @@ struct File : public BaseFile {
   bool PageExists(PageId pid);
 
   // Try to find a previously-deallocated page, and allocate it
+  // @tid: ID of the transaction performing the allocation
   // Returns invalid PageId if no such page is found.
-  PageId ScavengePage();
+  PageId ScavengePage(uint64_t tid);
 
   // BaseFile for managing directory pages
   BaseFile dir;

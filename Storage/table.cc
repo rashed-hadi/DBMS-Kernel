@@ -12,12 +12,13 @@ namespace yase {
 // table creation is done by page allocation
 Table::Table(std::string name, uint32_t record_size)
   : table_name(name), file(name, record_size), record_size(record_size) {
-  // Allocate a new page for the table
-  next_free_pid = file.AllocatePage();
+  // Allocate a new page for the table (system operation, no transaction)
+  next_free_pid = file.AllocatePage(0);
+
 }
 
 // insert record into a table
-RID Table::Insert(const char *record) {
+RID Table::Insert(Transaction *tx, const char *record) {
 
   auto *bm = BufferManager::Get();
 
@@ -57,7 +58,7 @@ retry:
     // if the page we tried with is still the next_free_pid
     // we allocate a new one
     if (nfp_fd == pid_fd && nfp_pn == pid_pn) {
-      next_free_pid = file.AllocatePage();
+      next_free_pid = file.AllocatePage(tx != nullptr ? tx->GetTimestamp() : 0);
     }
     latch.unlock();
 
@@ -69,8 +70,8 @@ retry:
   }
 
   // slot reserved — log before writing data (WAL)
-  if (lm != nullptr) {
-    lm->LogInsert(RID(pid, slot), record, this->record_size);
+  if (lm != nullptr && tx != nullptr) {
+    lm->LogInsert(tx->GetTimestamp(), RID(pid, slot), record, this->record_size);
   }
 
   // write data then mark dirty
@@ -94,8 +95,8 @@ retry:
 
   uint32_t idx = next_free_pid.GetPageNum() % entries_per_dir_page;
   LOG_IF(FATAL, dirp->entries[idx].free_slots == 0);
-  if (lm != nullptr) {
-    lm->LogDirUpdate(dir_pid, idx, dirp->entries[idx].free_slots - 1,
+  if (lm != nullptr && tx != nullptr) {
+    lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx, dirp->entries[idx].free_slots - 1,
                      dirp->entries[idx].allocated, dirp->entries[idx].created);
   }
   --dirp->entries[idx].free_slots;
@@ -133,7 +134,7 @@ bool Table::Read(RID rid, void *out_buf) {
 }
 
 // delete a record
-bool Table::Delete(RID rid) {
+bool Table::Delete(Transaction *tx, RID rid) {
   // intial check
   if (!rid.IsValid()) {
     return false;
@@ -159,8 +160,8 @@ bool Table::Delete(RID rid) {
   }
 
   // log before modifying (WAL)
-  if (lm != nullptr) {
-    lm->LogDelete(rid);
+  if (lm != nullptr && tx != nullptr) {
+    lm->LogDelete(tx->GetTimestamp(), rid);
   }
 
   bool success = dp->Delete(rid);
@@ -187,8 +188,8 @@ bool Table::Delete(RID rid) {
     DirectoryPage *dirp = p->GetDirPage();
 
     uint32_t idx = rid.GetPageNum() % entries_per_dir_page;
-    if (lm != nullptr) {
-      lm->LogDirUpdate(dir_pid, idx, dirp->entries[idx].free_slots + 1,
+    if (lm != nullptr && tx != nullptr) {
+      lm->LogDirUpdate(tx->GetTimestamp(), dir_pid, idx, dirp->entries[idx].free_slots + 1,
                        dirp->entries[idx].allocated, dirp->entries[idx].created);
     }
     ++dirp->entries[idx].free_slots;
@@ -202,7 +203,7 @@ bool Table::Delete(RID rid) {
 }
 
 // update a record
-bool Table::Update(RID rid, const char *record) {
+bool Table::Update(Transaction *tx, RID rid, const char *record) {
   // initial check
   if (!rid.IsValid()) {
     return false;
@@ -227,8 +228,8 @@ bool Table::Update(RID rid, const char *record) {
   }
 
   // log before modifying (WAL)
-  if (lm != nullptr) {
-    lm->LogUpdate(rid, record, this->record_size);
+  if (lm != nullptr && tx != nullptr) {
+    lm->LogUpdate(tx->GetTimestamp(), rid, record, this->record_size);
   }
 
   bool success = dp->Update(rid, record);
