@@ -3,6 +3,8 @@
 
 #include "Recovery/recovery.h"
 #include "Log/log_manager.h"
+#include "Storage/buffer_manager.h"
+#include <vector>
 
 namespace yase {
 
@@ -50,8 +52,135 @@ void RecoveryManager::Analyze() {
   }
 }
 
-void RecoveryManager::Redo() {}
+void RecoveryManager::Redo() {
 
-void RecoveryManager::Undo() {}
+  LogManager *lm = LogManager::Get();
+  BufferManager *bm = BufferManager::Get();
+
+  uint64_t offset = 0;
+  uint64_t next_offset = 0;
+
+  // loop over records adding to the tx map
+  LogRecord *curr_record = lm->ReadRecord(offset, &next_offset);
+  while (curr_record != nullptr) {
+    // get the type and tid
+    LogRecord::Type curr_type = curr_record->type;
+    uint64_t curr_tid = curr_record->tid;
+
+    // if inflight skip
+    if (tx_table[curr_tid] == InFlight) {
+      delete[] curr_record;
+      curr_record = lm->ReadRecord(next_offset, &next_offset);
+      continue;
+    }
+
+    // if commit/abort/end/dirupdate skip
+    if (curr_type == LogRecord::Commit || curr_type == LogRecord::Abort ||
+        curr_type == LogRecord::End || curr_type == LogRecord::DirUpdate) {
+      delete[] curr_record;
+      curr_record = lm->ReadRecord(next_offset, &next_offset);
+      continue;
+    }
+
+    // pin
+    RID rid;
+    rid.value = curr_record->rid;
+    PageId pid = rid;
+    Page *p = bm->PinPage(pid);
+
+    // get data page
+    DataPage *dp = p->GetDataPage();
+
+    // if insert redo insert
+    if (curr_type == LogRecord::Insert) {
+      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+    }
+
+    // if update redo update
+    if (curr_type == LogRecord::Update) {
+      uint32_t rec_size = curr_record->payload_size / 2;
+      dp->Update(rid, curr_record->payload + rec_size);
+    }
+
+    // if delete redo delete
+    if (curr_type == LogRecord::Delete) {
+      dp->Delete(rid);
+    }
+
+    // unpin
+    bm->UnpinPage(p);
+
+    // advance to next rec
+    delete[] curr_record;
+    curr_record = lm->ReadRecord(next_offset, &next_offset);
+  }
+}
+
+void RecoveryManager::Undo() {
+
+  LogManager *lm = LogManager::Get();
+  BufferManager *bm = BufferManager::Get();
+
+  std::vector<uint64_t> offsets;
+  uint64_t offset = 0;
+  uint64_t next_offset = 0;
+
+  // forward scan to collect all offsets to allow for reverse scan
+  LogRecord *curr_record = lm->ReadRecord(offset, &next_offset);
+  while (curr_record != nullptr) {
+    offsets.push_back(offset);
+    delete[] curr_record;
+    offset = next_offset;
+    curr_record = lm->ReadRecord(offset, &next_offset);
+  }
+
+  // iterate offsets in reverse to undo newest operations first
+  for (int i = offsets.size() - 1; i >= 0; i--) {
+    curr_record = lm->ReadRecord(offsets[i], &next_offset);
+
+    LogRecord::Type curr_type = curr_record->type;
+    uint64_t curr_tid = curr_record->tid;
+
+    // skip if not inflight
+    if (tx_table[curr_tid] != InFlight) {
+      delete[] curr_record;
+      continue;
+    }
+
+    // skip if commit/abort/end/dirupdate
+    if (curr_type == LogRecord::Commit || curr_type == LogRecord::Abort ||
+        curr_type == LogRecord::End || curr_type == LogRecord::DirUpdate) {
+      delete[] curr_record;
+      continue;
+    }
+
+    // pin the page
+    RID rid;
+    rid.value = curr_record->rid;
+    PageId pid = rid;
+    Page *p = bm->PinPage(pid);
+
+    // get data page
+    DataPage *dp = p->GetDataPage();
+
+    // if insert undo by deleting
+    if (curr_type == LogRecord::Insert) {
+      dp->Delete(rid);
+    }
+
+    // if update undo by writing before-image
+    if (curr_type == LogRecord::Update) {
+      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+    }
+
+    // if delete undo by writing the before-image back
+    if (curr_type == LogRecord::Delete) {
+      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+    }
+
+    bm->UnpinPage(p);
+    delete[] curr_record;
+  }
+}
 
 }  // namespace yase
