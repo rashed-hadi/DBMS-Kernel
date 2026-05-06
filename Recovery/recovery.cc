@@ -93,7 +93,7 @@ void RecoveryManager::Redo() {
       // get dirpage
       DirectoryPage *dirp = p->GetDirPage();
       LogManager::DirUpdatePayload *dir_payload =
-      (LogManager::DirUpdatePayload *) curr_record->payload;
+          (LogManager::DirUpdatePayload *) curr_record->payload;
 
       //redo to after image
       DirectoryPage::Entry &e = dirp->entries[dir_payload->entry_idx];
@@ -173,39 +173,75 @@ void RecoveryManager::Undo() {
       continue;
     }
 
-    // skip if commit/abort/end/dirupdate
+    // skip if commit/abort/end
     if (curr_type == LogRecord::Commit || curr_type == LogRecord::Abort ||
-        curr_type == LogRecord::End || curr_type == LogRecord::DirUpdate) {
+        curr_type == LogRecord::End) {
       delete[] curr_record;
       continue;
     }
 
-    // pin the page
-    RID rid;
-    rid.value = curr_record->rid;
-    PageId pid = rid;
-    Page *p = bm->PinPage(pid);
+    // handle DirUpdate
+    if (curr_type == LogRecord::DirUpdate) {
+      // pin
+      PageId pid;
+      pid.value = curr_record->rid;
+      Page *p = bm->PinPage(pid);
 
-    // get data page
-    DataPage *dp = p->GetDataPage();
+      // get dirpage
+      DirectoryPage *dirp = p->GetDirPage();
+      LogManager::DirUpdatePayload *dir_payload =
+          (LogManager::DirUpdatePayload *) curr_record->payload;
 
-    // if insert undo by deleting
-    if (curr_type == LogRecord::Insert) {
-      dp->Delete(rid);
+      // undo to before image
+      DirectoryPage::Entry &e = dirp->entries[dir_payload->entry_idx];
+      e.free_slots = dir_payload->old_free_slots;
+      e.allocated  = dir_payload->old_allocated;
+      e.created    = dir_payload->old_created;
+
+      // set dirty and unpin
+      p->SetDirty(true);
+      bm->UnpinPage(p);
+    } else {
+      // pin the page
+      RID rid;
+      rid.value = curr_record->rid;
+      PageId pid = rid;
+      Page *p = bm->PinPage(pid);
+
+      // get data page
+      DataPage *dp = p->GetDataPage();
+
+      // if insert undo by deleting
+      if (curr_type == LogRecord::Insert) {
+        dp->Delete(rid);
+        p->SetDirty(true);
+      }
+
+      // if update undo by writing before-image
+      if (curr_type == LogRecord::Update) {
+        dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+        p->SetDirty(true);
+      }
+
+      // if delete undo by writing the before-image back
+      if (curr_type == LogRecord::Delete) {
+        dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+        p->SetDirty(true);
+      }
+
+      // unpin
+      bm->UnpinPage(p);
     }
 
-    // if update undo by writing before-image
-    if (curr_type == LogRecord::Update) {
-      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
-    }
-
-    // if delete undo by writing the before-image back
-    if (curr_type == LogRecord::Delete) {
-      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
-    }
-
-    bm->UnpinPage(p);
     delete[] curr_record;
+  }
+
+  // write abort and end records for all in-flight transactions
+  for (auto &entry : tx_table) {
+    if (entry.second == InFlight) {
+      lm->LogAbort(entry.first);
+      lm->LogEnd(entry.first);
+    }
   }
 }
 
