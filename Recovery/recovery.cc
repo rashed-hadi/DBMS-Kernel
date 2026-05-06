@@ -4,6 +4,7 @@
 #include "Recovery/recovery.h"
 #include "Log/log_manager.h"
 #include "Storage/buffer_manager.h"
+#include "Storage/page.h"
 #include <vector>
 
 namespace yase {
@@ -74,41 +75,66 @@ void RecoveryManager::Redo() {
       continue;
     }
 
-    // if commit/abort/end/dirupdate skip
+    // if commit/abort/end
     if (curr_type == LogRecord::Commit || curr_type == LogRecord::Abort ||
-        curr_type == LogRecord::End || curr_type == LogRecord::DirUpdate) {
+        curr_type == LogRecord::End) {
       delete[] curr_record;
       curr_record = lm->ReadRecord(next_offset, &next_offset);
       continue;
     }
 
-    // pin
-    RID rid;
-    rid.value = curr_record->rid;
-    PageId pid = rid;
-    Page *p = bm->PinPage(pid);
+    // handle DirUpdate
+    if (curr_type == LogRecord::DirUpdate) {
+      // pin
+      PageId pid;
+      pid.value = curr_record->rid;
+      Page *p = bm->PinPage(pid);
 
-    // get data page
-    DataPage *dp = p->GetDataPage();
+      // get dirpage
+      DirectoryPage *dirp = p->GetDirPage();
+      LogManager::DirUpdatePayload *dir_payload =
+      (LogManager::DirUpdatePayload *) curr_record->payload;
 
-    // if insert redo insert
-    if (curr_type == LogRecord::Insert) {
-      dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+      //redo to after image
+      DirectoryPage::Entry &e = dirp->entries[dir_payload->entry_idx];
+      e.free_slots = dir_payload->new_free_slots;
+      e.allocated  = dir_payload->new_allocated;
+      e.created    = dir_payload->new_created;
+
+      // set dirty and unpin
+      p->SetDirty(true);
+      bm->UnpinPage(p);
+    } else {
+      // pin
+      RID rid;
+      rid.value = curr_record->rid;
+      PageId pid = rid;
+      Page *p = bm->PinPage(pid);
+
+      // get data page
+      DataPage *dp = p->GetDataPage();
+
+      // if insert redo insert
+      if (curr_type == LogRecord::Insert) {
+        dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+        p->SetDirty(true);
+      }
+
+      // if update redo update
+      if (curr_type == LogRecord::Update) {
+        uint32_t rec_size = curr_record->payload_size / 2;
+        dp->Update(rid, curr_record->payload + rec_size);
+        p->SetDirty(true);
+      }
+
+      // if delete redo delete
+      if (curr_type == LogRecord::Delete) {
+        dp->Delete(rid);
+        p->SetDirty(true);
+      }
+      // unpin
+      bm->UnpinPage(p);
     }
-
-    // if update redo update
-    if (curr_type == LogRecord::Update) {
-      uint32_t rec_size = curr_record->payload_size / 2;
-      dp->Update(rid, curr_record->payload + rec_size);
-    }
-
-    // if delete redo delete
-    if (curr_type == LogRecord::Delete) {
-      dp->Delete(rid);
-    }
-
-    // unpin
-    bm->UnpinPage(p);
 
     // advance to next rec
     delete[] curr_record;
