@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Log/log_manager.h"
+#include "Storage/buffer_manager.h"
 #include <unordered_map>
 #include <yase_internal.h>
 
@@ -27,6 +28,8 @@ struct RecoveryManager {
     instance->Analyze();
     instance->Redo();
     instance->Undo();
+    BufferManager::Get()->FlushAllDirtyPages();
+    LogManager::Get()->TruncateLog();
   }
   inline static void Uninitialize() {
     delete instance;
