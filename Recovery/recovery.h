@@ -3,14 +3,21 @@
 
 #pragma once
 
-#include <yase_internal.h>
 #include "Log/log_manager.h"
+#include <unordered_map>
+#include <yase_internal.h>
 
 namespace yase {
 
 struct RecoveryManager {
 
   static RecoveryManager *instance;
+
+  // enum to track transaction state
+  enum TxState { InFlight, Commited, Ended };
+
+  // transaction table to map status
+  std::unordered_map<uint64_t, TxState> tx_table;
 
   RecoveryManager();
   ~RecoveryManager();
@@ -31,7 +38,8 @@ struct RecoveryManager {
   // Replay all operations belonging to committed transactions.
   void Redo();
 
-  // Roll back all operations belonging to transactions with no commit or end record.
+  // Roll back all operations belonging to transactions with no commit or end
+  // record.
   void Undo();
 };
 
