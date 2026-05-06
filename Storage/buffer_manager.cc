@@ -69,7 +69,7 @@ BufferManager::~BufferManager() {
         continue;
       }
       if (!baseFile->FlushPage(temp->GetPageId(), temp->page_data)) {
-        LOG(FATAL) << "Basefile Failed in Destructor";
+        LOG(FATAL) << "FlushPage Failed in Destructor";
       }
     }
   }
@@ -292,4 +292,41 @@ void BufferManager::RegisterFile(BaseFile *bf) {
   file_map.insert({bf->GetId(), bf});
 }
 
+void BufferManager::FlushAllDirtyPages() {
+
+  BaseFile* baseFile = nullptr;
+  LogManager* lm = LogManager::Get();
+
+  if (lm != nullptr) {
+    lm->Flush();
+  }
+
+  // Flush all dirty pages and free page frames
+  for (uint32_t i = 0; i < this->page_count; i++) {
+
+    //creat a temp pointer to iterate pages
+    Page *temp = &page_frames[i];
+
+    PageId temp_id = temp->GetPageId();
+    //check if pageid is valid
+    if (!temp_id.IsValid()) {
+      continue;
+    }
+
+    //if its dirty call flush on the page
+    if (temp->IsDirty()) {
+      int fd = temp_id.GetFileId();
+      auto it = file_map.find(fd);
+      if (it != file_map.end()) {
+        baseFile = it->second;
+      } else {
+        continue;
+      }
+      if (!baseFile->FlushPage(temp->GetPageId(), temp->page_data)) {
+        LOG(FATAL) << "Flushpage failed in FlushAllDirtyPages";
+      }
+      temp->SetDirty(false);
+    }
+    }
+}
 }  // namespace yase

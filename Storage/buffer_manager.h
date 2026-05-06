@@ -96,6 +96,9 @@ struct BufferManager {
   // @bf: basefile to register in mapping
   void RegisterFile(BaseFile *bf);
 
+  // For recovery need to flush pages after redo and undo
+  void FlushAllDirtyPages();
+
   // Buffer manager constructor
   // @page_count: number of pages in buffer manager
   explicit BufferManager(uint32_t page_count);
