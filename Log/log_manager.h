@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <mutex>
+#include <unistd.h>
 #include <yase_internal.h>
 
 namespace yase {
@@ -114,6 +115,17 @@ struct LogManager {
   // @tid: ID of the completing transaction
   bool LogEnd(uint64_t tid);
 
+  // payload struct for dir update
+  struct DirUpdatePayload {
+    uint32_t entry_idx;
+    uint16_t old_free_slots;
+    bool old_allocated;
+    bool old_created;
+    uint16_t new_free_slots;
+    bool new_allocated;
+    bool new_created;
+  };
+
   // Log a directory page entry update
   // @tid: ID of the transaction performing the update
   // @dir_pid: PageId of the directory page being modified
@@ -140,6 +152,9 @@ struct LogManager {
   // @offset: byte offset in the log file to read from
   // @next_offset: output parameter set to the offset of the next record
   LogRecord *ReadRecord(uint64_t offset, uint64_t *next_offset);
+
+  // after recovery wipe old log and reset log file offsets
+  bool TruncateLog();
 };
 
 } // namespace yase

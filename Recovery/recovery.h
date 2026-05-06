@@ -24,6 +24,9 @@ struct RecoveryManager {
 
   inline static void Initialize() {
     RecoveryManager::instance = new RecoveryManager();
+    instance->Analyze();
+    instance->Redo();
+    instance->Undo();
   }
   inline static void Uninitialize() {
     delete instance;

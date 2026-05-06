@@ -341,21 +341,11 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
     return false;
   }
 
-  struct Payload {
-    uint32_t entry_idx;
-    uint16_t old_free_slots;
-    bool old_allocated;
-    bool old_created;
-    uint16_t new_free_slots;
-    bool new_allocated;
-    bool new_created;
-  };
-
   //get latch
   std::unique_lock<std::mutex> log_latch(logbuf_latch);
 
   // check if log is bigger than whole log buf
-  uint32_t total_size = sizeof(LogRecord) + sizeof(Payload) + sizeof(LSN);
+  uint32_t total_size = sizeof(LogRecord) + sizeof(DirUpdatePayload) + sizeof(LSN);
   if (total_size > logbuf_size) {
     log_latch.unlock();
     return false;
@@ -373,10 +363,10 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
 
   char *record_location = logbuf + logbuf_offset;
   LogRecord *record_header = new (record_location) LogRecord(dir_pid.value, tid,
-                                  LogRecord::DirUpdate, sizeof(Payload));
+                                  LogRecord::DirUpdate, sizeof(DirUpdatePayload));
 
   // update payload
-  Payload *p = (Payload *)record_header->payload;
+  DirUpdatePayload *p = (DirUpdatePayload *)record_header->payload;
   p->entry_idx = entry_idx;
   p->old_free_slots = old_free_slots;
   p->old_allocated = old_allocated;
@@ -386,7 +376,7 @@ bool LogManager::LogDirUpdate(uint64_t tid, PageId dir_pid, uint32_t entry_idx,
   p->new_created = new_created;
 
   // write lsn
-  *(LSN *)(record_header->payload + sizeof(Payload)) = current_lsn;
+  *(LSN *)(record_header->payload + sizeof(DirUpdatePayload)) = current_lsn;
 
   // update logging info
   logbuf_offset += total_size;
@@ -424,6 +414,17 @@ LogRecord *LogManager::ReadRecord(uint64_t offset, uint64_t *next_offset) {
 
   *next_offset = offset + full_size;
   return reinterpret_cast<LogRecord *>(buf);
+}
+
+bool LogManager::TruncateLog() {
+  if (ftruncate(fd, 0) < 0) {
+    LOG(ERROR) << "TruncateLog: ftruncate failed";
+    return false;
+  }
+  lseek(fd, 0, SEEK_SET);
+  durable_lsn = 0;
+  current_lsn = 0;
+  return true;
 }
 
 }  // namespace yase
