@@ -18,6 +18,10 @@ endif(NOT CMAKE_BUILD_TYPE)
 
 enable_testing()
 
+# Directory for test-generated files (tables, logs, etc.)
+set(TEST_DATA_DIR ${CMAKE_SOURCE_DIR}/test_data)
+file(MAKE_DIRECTORY ${TEST_DATA_DIR})
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Werror -lpthread -DPAGE_SIZE=4096 -DSKIP_LIST_MAX_LEVEL=8")
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

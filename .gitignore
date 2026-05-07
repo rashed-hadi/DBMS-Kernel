@@ -66,6 +66,9 @@ build/
 # testing dir
 Testing/
 
+# test-generated files (tables, log files, etc.)
+test_data/
+
 # cmake generated files (anywhere in the tree)
 **/cmake_install.cmake
 **/CMakeCache.txt
