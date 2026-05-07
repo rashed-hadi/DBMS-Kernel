@@ -94,6 +94,18 @@ SkipListNode *SkipList::NewNode(uint32_t levels, const char *key, const char *pa
   return heap_pointer;
 }
 
+// Use bernoulli_distribution and mr19937 to get a random level
+// This allows for O(log n) skip list efficiency
+uint32_t SkipList::getRandomHeight() {
+  static thread_local std::mt19937 gen(std::random_device{}());
+  static std::bernoulli_distribution coin(0.5);
+  uint32_t level = 1;
+  while (level < SKIP_LIST_MAX_LEVEL && coin(gen)) {
+    level++;
+  }
+  return level;
+}
+
 bool SkipList::Insert(const char *key, const char *payload) {
   // initial check
   if (key == nullptr) {
@@ -103,15 +115,7 @@ bool SkipList::Insert(const char *key, const char *payload) {
   SkipListNode *new_nodes[SKIP_LIST_MAX_LEVEL] = {nullptr};
   SkipListNode *node = &head;
 
-  // Generate a random level for the new node
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  std::uniform_int_distribution<int> dist(1, SKIP_LIST_MAX_LEVEL);
-  uint32_t new_level = dist(gen);
-
-  if (new_level > SKIP_LIST_MAX_LEVEL) {
-    new_level = SKIP_LIST_MAX_LEVEL;
-  }
+  uint32_t new_level = getRandomHeight();
 
   // Lock before modifying height
   pthread_mutex_lock(&height_mutex);
