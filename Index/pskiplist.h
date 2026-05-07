@@ -6,7 +6,7 @@
 #include "../Storage/buffer_manager.h"
 #include "../Storage/page.h"
 #include "../Storage/table.h"
-#include "../yase_internal.h"
+#include <Include/types.h>
 
 // Persistent skip list index (incomplete)
 // - Same interface as skiplist.h but nodes are stored as records in a Table
@@ -14,7 +14,7 @@
 // - Table member is currently commented out - not yet functional
 // - See skiplist.h for the in-memory variant (active implementation)
 
-namespace yase {
+namespace dbms_kernal {
 
 // Skip list node (tower)
 struct PSkipListNode {
@@ -104,4 +104,4 @@ struct PSkipList {
   // Table table;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

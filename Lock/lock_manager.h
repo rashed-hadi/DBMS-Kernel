@@ -11,9 +11,9 @@
 #include <mutex>
 #include <unordered_map>
 
-#include "../yase_internal.h"
+#include <Include/types.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 struct LockRequest {
   enum Mode {
@@ -94,4 +94,4 @@ struct LockManager {
   std::mutex latch;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

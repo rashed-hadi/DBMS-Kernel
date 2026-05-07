@@ -2,7 +2,7 @@
 // Author - Rashed Hadi
 
 #include "perf.h"
-namespace yase {
+namespace dbms_kernal {
 
 struct SkipLockedBench : public PerformanceTest {
   // A point read-only transaction
@@ -31,5 +31,5 @@ struct SkipLockedBench : public PerformanceTest {
   Table *table;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal
 

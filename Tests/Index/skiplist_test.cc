@@ -11,7 +11,7 @@
 #include <Index/skiplist.h>
 #include <vector>
 
-namespace yase {
+namespace dbms_kernal {
 
 class SkipListTest : public ::testing::Test {
  protected:
@@ -611,7 +611,7 @@ void UpdatePartition(uint32_t thread_id, uint32_t num_threads,
   }
 }
 
-void InsertSearch(uint32_t thread_id, yase::SkipList *slist) {
+void InsertSearch(uint32_t thread_id, dbms_kernal::SkipList *slist) {
   static const uint64_t kKeys = 100;
   for (uint64_t k = 0; k < kKeys; ++k) {
     uint64_t key = k;
@@ -1159,7 +1159,7 @@ TEST_F(SkipListTest, LongKeys) {
   }
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 
 int main(int argc, char **argv) {
   ::google::InitGoogleLogging(argv[0]);

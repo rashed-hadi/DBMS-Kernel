@@ -7,7 +7,7 @@
 #include "Storage/page.h"
 #include <vector>
 
-namespace yase {
+namespace dbms_kernal {
 
 RecoveryManager *RecoveryManager::instance = nullptr;
 
@@ -260,4 +260,4 @@ void RecoveryManager::Undo() {
   }
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal

@@ -6,9 +6,9 @@
 #include "Log/log_manager.h"
 #include "Storage/buffer_manager.h"
 #include <unordered_map>
-#include <yase_internal.h>
+#include <Include/types.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 struct RecoveryManager {
 
@@ -49,4 +49,4 @@ struct RecoveryManager {
   void Undo();
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

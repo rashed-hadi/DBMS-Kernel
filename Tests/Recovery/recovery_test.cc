@@ -14,7 +14,7 @@
 #include <Storage/buffer_manager.h>
 #include <Storage/table.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 static const uint32_t kRecordSize = 8;
 static const uint32_t kPoolSize   = 50;
@@ -494,7 +494,7 @@ TEST_F(RecoveryTests, Initialize_AbortEndForInFlight) {
   ASSERT_TRUE(found_end);
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 
 int main(int argc, char **argv) {
   ::google::InitGoogleLogging(argv[0]);

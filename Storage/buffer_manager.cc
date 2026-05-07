@@ -5,7 +5,7 @@
 #include <mutex>
 #include "../Log/log_manager.h"
 
-namespace yase {
+namespace dbms_kernal {
 
 BufferManager *BufferManager::instance = nullptr;
 
@@ -329,4 +329,4 @@ void BufferManager::FlushAllDirtyPages() {
     }
     }
 }
-}  // namespace yase
+}  // namespace dbms_kernal

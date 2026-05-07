@@ -14,7 +14,7 @@
 #include "file.h"
 #include "page.h"
 
-namespace yase {
+namespace dbms_kernal {
 
 struct BufferManager;
 
@@ -122,4 +122,4 @@ struct BufferManager {
   // add a lock for synchronization
   std::mutex buffer_lock;
 };
-} // namespace yase
+}  // namespace dbms_kernal

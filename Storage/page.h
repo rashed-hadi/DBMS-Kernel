@@ -6,9 +6,9 @@
 #include <cstdint>
 #include <glog/logging.h>
 
-#include "../yase_internal.h"
+#include <Include/types.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 // Two types of pages in the system
 // Page layouts (PAGE_SIZE = 4096 bytes):
@@ -117,4 +117,4 @@ struct DirectoryPage {
 
 static_assert(sizeof(DataPage) == PAGE_SIZE, "Wrong data page size");
 static_assert(sizeof(DirectoryPage) == PAGE_SIZE, "Wrong dir page size");
-} // namespace yase
+}  // namespace dbms_kernal

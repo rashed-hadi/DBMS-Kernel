@@ -9,7 +9,7 @@
 #include <Index/pskiplist.h>
 #include <Storage/buffer_manager.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 class PSkipListTest : public ::testing::Test {
  protected:
@@ -296,7 +296,7 @@ TEST_F(PSkipListTest, ForwardScanNonInclusive) {
   }
 }
 
-void InsertSearch(uint32_t thread_id, yase::PSkipList *slist) {
+void InsertSearch(uint32_t thread_id, dbms_kernal::PSkipList *slist) {
   static const uint64_t kKeys = 100;
   for (uint64_t k = 0; k < kKeys; ++k) {
     uint64_t key = k;
@@ -379,7 +379,7 @@ TEST_F(PSkipListTest, LongKeys) {
   };
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 
 int main(int argc, char **argv) {
   ::google::InitGoogleLogging(argv[0]);

@@ -18,7 +18,7 @@ DEFINE_uint64(scan_percent, 50,
               "Percentage of the scan transaction; remaining will be update");
 DEFINE_uint64(scan_size, 20, "Number of keys to (attempt to) scan");
 
-namespace yase {
+namespace dbms_kernal {
 
 SkipLockedBench::SkipLockedBench() : PerformanceTest(FLAGS_threads, FLAGS_seconds){
   // 1. Initialize benchmark including the base Performance Test class
@@ -210,7 +210,7 @@ bool SkipLockedBench::TxScan() {
   return committed;
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 
 int main(int argc, char **argv) {
   ::google::InitGoogleLogging(argv[0]);
@@ -218,9 +218,9 @@ int main(int argc, char **argv) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
 
   // Initialize buffer manager, lock manager and the log manager
-  yase::BufferManager::Initialize(FLAGS_bpool_pages);
-  yase::LockManager::Initialize();
-  yase::LogManager::Initialize(FLAGS_logfile.c_str(), FLAGS_logbuf_mb);
+  dbms_kernal::BufferManager::Initialize(FLAGS_bpool_pages);
+  dbms_kernal::LockManager::Initialize();
+  dbms_kernal::LogManager::Initialize(FLAGS_logfile.c_str(), FLAGS_logbuf_mb);
 
   std::cout << "Setup: " << std::endl;
   std::cout << "  threads: " << FLAGS_threads << std::endl;
@@ -228,14 +228,14 @@ int main(int argc, char **argv) {
   std::cout << "  buffer pool size (pages): " << FLAGS_bpool_pages << std::endl;
   std::cout << "  log buffer size (MB): " << FLAGS_logbuf_mb << std::endl;
 
-  yase::SkipLockedBench test;
+  dbms_kernal::SkipLockedBench test;
   test.Load();
   test.Run();
 
   // Uninitialize buffer manager, lock manager and log manager
-  yase::LockManager::Uninitialize();
-  yase::BufferManager::Uninitialize();
-  yase::LogManager::Uninitialize();
+  dbms_kernal::LockManager::Uninitialize();
+  dbms_kernal::BufferManager::Uninitialize();
+  dbms_kernal::LogManager::Uninitialize();
 
   return 0;
 }

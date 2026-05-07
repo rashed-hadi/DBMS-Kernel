@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "../yase_internal.h"
+#include <Include/types.h>
 #include "Storage/basefile.h"
 #include "Storage/page.h"
 
-namespace yase {
+namespace dbms_kernal {
 
 // Underlying structure of Table to read/write data
 struct File : public BaseFile {
@@ -44,4 +44,4 @@ struct File : public BaseFile {
   uint16_t record_size;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

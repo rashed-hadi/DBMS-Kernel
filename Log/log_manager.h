@@ -5,9 +5,9 @@
 
 #include <cstdint>
 #include <mutex>
-#include <yase_internal.h>
+#include <Include/types.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 struct LogRecord {
   enum Type {
@@ -156,4 +156,4 @@ struct LogManager {
   bool TruncateLog();
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

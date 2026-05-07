@@ -19,17 +19,17 @@ static const uint32_t kPoolSize   = 200;
 class TableTests : public ::testing::Test {
  protected:
   std::string table_name;
-  yase::Table *table = nullptr;
+  dbms_kernal::Table *table = nullptr;
 
   void SetUp() override {
     table_name = "test_table";
     int ret = system(("rm -rf " + table_name + " " + table_name + ".dir").c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
-    yase::BufferManager::Initialize(kPoolSize);
+    dbms_kernal::BufferManager::Initialize(kPoolSize);
   }
 
   void TearDown() override {
-    yase::BufferManager::Uninitialize();
+    dbms_kernal::BufferManager::Uninitialize();
     delete table;
     table = nullptr;
     int ret = system(("rm -rf " + table_name + " " + table_name + ".dir").c_str());
@@ -37,7 +37,7 @@ class TableTests : public ::testing::Test {
   }
 
   void NewTable() {
-    table = new yase::Table(table_name, kRecordSize);
+    table = new dbms_kernal::Table(table_name, kRecordSize);
     ASSERT_NE(table, nullptr);
   }
 };
@@ -68,14 +68,14 @@ TEST_F(TableTests, InitPageCount) {
 // and free_slots equal to DataPage::GetCapacity(record_size)
 TEST_F(TableTests, InitDirectoryEntry) {
   NewTable();
-  auto *bm = yase::BufferManager::Get();
-  yase::PageId dir_pid(table->file.GetDir()->GetId(), 0);
-  yase::Page *dir_page = bm->PinPage(dir_pid);
+  auto *bm = dbms_kernal::BufferManager::Get();
+  dbms_kernal::PageId dir_pid(table->file.GetDir()->GetId(), 0);
+  dbms_kernal::Page *dir_page = bm->PinPage(dir_pid);
   ASSERT_NE(dir_page, nullptr);
-  yase::DirectoryPage *dp = dir_page->GetDirPage();
+  dbms_kernal::DirectoryPage *dp = dir_page->GetDirPage();
   ASSERT_TRUE(dp->entries[0].allocated);
   ASSERT_TRUE(dp->entries[0].created);
-  ASSERT_EQ(dp->entries[0].free_slots, yase::DataPage::GetCapacity(kRecordSize));
+  ASSERT_EQ(dp->entries[0].free_slots, dbms_kernal::DataPage::GetCapacity(kRecordSize));
   bm->UnpinPage(dir_page);
 }
 
@@ -95,7 +95,7 @@ TEST_F(TableTests, InitFileOnDisk) {
 TEST_F(TableTests, InsertReturnsValidRID) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 }
 
@@ -104,7 +104,7 @@ TEST_F(TableTests, InsertSlotSequential) {
   NewTable();
   for (uint32_t i = 0; i < 5; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert(nullptr, (char *)&val);
+    dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     ASSERT_EQ(rid.GetSlotId(), i);
   }
@@ -115,7 +115,7 @@ TEST_F(TableTests, InsertPageNumMatch) {
   NewTable();
   uint32_t expected_page = table->next_free_pid.GetPageNum();
   uint64_t val = 0;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_EQ(rid.GetPageNum(), expected_page);
 }
@@ -124,7 +124,7 @@ TEST_F(TableTests, InsertPageNumMatch) {
 TEST_F(TableTests, InsertReadback) {
   NewTable();
   uint64_t val = 0xDEADBEEF;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   uint64_t out = 0;
   ASSERT_TRUE(table->Read(rid, &out));
@@ -134,10 +134,10 @@ TEST_F(TableTests, InsertReadback) {
 // Inserting exactly GetCapacity() records fills page 0 with slots 0..N-1; no new page created
 TEST_F(TableTests, InsertFillPage) {
   NewTable();
-  uint16_t cap = yase::DataPage::GetCapacity(kRecordSize);
+  uint16_t cap = dbms_kernal::DataPage::GetCapacity(kRecordSize);
   for (uint16_t i = 0; i < cap; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert(nullptr, (char *)&val);
+    dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     ASSERT_EQ(rid.GetSlotId(), i);
     ASSERT_EQ(rid.GetPageNum(), 0u);
@@ -149,13 +149,13 @@ TEST_F(TableTests, InsertFillPage) {
 // the overflow record has page_num=1 and slot=0
 TEST_F(TableTests, InsertPageOverflow) {
   NewTable();
-  uint16_t cap = yase::DataPage::GetCapacity(kRecordSize);
+  uint16_t cap = dbms_kernal::DataPage::GetCapacity(kRecordSize);
   for (uint16_t i = 0; i < cap; ++i) {
     uint64_t val = i;
     table->Insert(nullptr, (char *)&val);
   }
   uint64_t val = 999;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_EQ(rid.GetPageNum(), 1u);
   ASSERT_EQ(rid.GetSlotId(), 0u);
@@ -169,12 +169,12 @@ TEST_F(TableTests, InsertDirectoryFreeSlots) {
     uint64_t val = i;
     table->Insert(nullptr, (char *)&val);
   }
-  auto *bm = yase::BufferManager::Get();
-  yase::PageId dir_pid(table->file.GetDir()->GetId(), 0);
-  yase::Page *dir_page = bm->PinPage(dir_pid);
+  auto *bm = dbms_kernal::BufferManager::Get();
+  dbms_kernal::PageId dir_pid(table->file.GetDir()->GetId(), 0);
+  dbms_kernal::Page *dir_page = bm->PinPage(dir_pid);
   ASSERT_NE(dir_page, nullptr);
-  yase::DirectoryPage *dp = dir_page->GetDirPage();
-  ASSERT_EQ(dp->entries[0].free_slots, yase::DataPage::GetCapacity(kRecordSize) - kInserts);
+  dbms_kernal::DirectoryPage *dp = dir_page->GetDirPage();
+  ASSERT_EQ(dp->entries[0].free_slots, dbms_kernal::DataPage::GetCapacity(kRecordSize) - kInserts);
   bm->UnpinPage(dir_page);
 }
 
@@ -186,13 +186,13 @@ TEST_F(TableTests, InsertDirectoryFreeSlots) {
 TEST_F(TableTests, ReadInvalidRID) {
   NewTable();
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(yase::RID(), &out));
+  ASSERT_FALSE(table->Read(dbms_kernal::RID(), &out));
 }
 
 // Read with a RID pointing to a page number beyond the allocated range returns false
 TEST_F(TableTests, ReadNonExistentPage) {
   NewTable();
-  yase::RID rid(yase::PageId(table->GetFileId(), 999), 0);
+  dbms_kernal::RID rid(dbms_kernal::PageId(table->GetFileId(), 999), 0);
   uint64_t out = 0;
   ASSERT_FALSE(table->Read(rid, &out));
 }
@@ -201,7 +201,7 @@ TEST_F(TableTests, ReadNonExistentPage) {
 TEST_F(TableTests, ReadDeletedRecord) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
@@ -212,10 +212,10 @@ TEST_F(TableTests, ReadDeletedRecord) {
 TEST_F(TableTests, ReadMultipleRecords) {
   NewTable();
   static const uint32_t kRecords = 10;
-  std::vector<yase::RID> rids;
+  std::vector<dbms_kernal::RID> rids;
   for (uint32_t i = 0; i < kRecords; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert(nullptr, (char *)&val);
+    dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     rids.push_back(rid);
   }
@@ -233,13 +233,13 @@ TEST_F(TableTests, ReadMultipleRecords) {
 // Delete with a default-constructed (invalid) RID returns false
 TEST_F(TableTests, DeleteInvalidRID) {
   NewTable();
-  ASSERT_FALSE(table->Delete(nullptr, yase::RID()));
+  ASSERT_FALSE(table->Delete(nullptr, dbms_kernal::RID()));
 }
 
 // Delete on a slot that was never occupied returns false
 TEST_F(TableTests, DeleteEmptySlot) {
   NewTable();
-  yase::RID rid(yase::PageId(table->GetFileId(), 0), 0);
+  dbms_kernal::RID rid(dbms_kernal::PageId(table->GetFileId(), 0), 0);
   ASSERT_FALSE(table->Delete(nullptr, rid));
 }
 
@@ -247,7 +247,7 @@ TEST_F(TableTests, DeleteEmptySlot) {
 TEST_F(TableTests, DeleteAfterInsert) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
 }
@@ -256,7 +256,7 @@ TEST_F(TableTests, DeleteAfterInsert) {
 TEST_F(TableTests, DeleteTwice) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
   ASSERT_FALSE(table->Delete(nullptr, rid));
@@ -266,14 +266,14 @@ TEST_F(TableTests, DeleteTwice) {
 TEST_F(TableTests, DeleteFreeSlotsUpdate) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
-  auto *bm = yase::BufferManager::Get();
-  yase::PageId dir_pid(table->file.GetDir()->GetId(), 0);
+  auto *bm = dbms_kernal::BufferManager::Get();
+  dbms_kernal::PageId dir_pid(table->file.GetDir()->GetId(), 0);
 
   // capture free_slots before delete
-  yase::Page *dir_page = bm->PinPage(dir_pid);
+  dbms_kernal::Page *dir_page = bm->PinPage(dir_pid);
   ASSERT_NE(dir_page, nullptr);
   uint16_t before = dir_page->GetDirPage()->entries[0].free_slots;
   bm->UnpinPage(dir_page);
@@ -293,7 +293,7 @@ TEST_F(TableTests, DeleteFreeSlotsUpdate) {
 TEST_F(TableTests, DeleteReadAfter) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
@@ -308,13 +308,13 @@ TEST_F(TableTests, DeleteReadAfter) {
 TEST_F(TableTests, UpdateInvalidRID) {
   NewTable();
   uint64_t val = 42;
-  ASSERT_FALSE(table->Update(nullptr, yase::RID(), (char *)&val));
+  ASSERT_FALSE(table->Update(nullptr, dbms_kernal::RID(), (char *)&val));
 }
 
 // Update on a slot that was never occupied returns false
 TEST_F(TableTests, UpdateEmptySlot) {
   NewTable();
-  yase::RID rid(yase::PageId(table->GetFileId(), 0), 0);
+  dbms_kernal::RID rid(dbms_kernal::PageId(table->GetFileId(), 0), 0);
   uint64_t val = 42;
   ASSERT_FALSE(table->Update(nullptr, rid, (char *)&val));
 }
@@ -323,7 +323,7 @@ TEST_F(TableTests, UpdateEmptySlot) {
 TEST_F(TableTests, UpdateAfterInsert) {
   NewTable();
   uint64_t original = 10;
-  yase::RID rid = table->Insert(nullptr, (char *)&original);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&original);
   ASSERT_TRUE(rid.IsValid());
   uint64_t updated = 999;
   ASSERT_TRUE(table->Update(nullptr, rid, (char *)&updated));
@@ -336,7 +336,7 @@ TEST_F(TableTests, UpdateAfterInsert) {
 TEST_F(TableTests, UpdateDoesNotAffectOthers) {
   NewTable();
   uint64_t vals[3] = {10, 20, 30};
-  yase::RID rids[3];
+  dbms_kernal::RID rids[3];
   for (int i = 0; i < 3; ++i) {
     rids[i] = table->Insert(nullptr, (char *)&vals[i]);
     ASSERT_TRUE(rids[i].IsValid());
@@ -364,15 +364,15 @@ GTEST_TEST(Table, SimpleTableTest) {
   static const uint32_t kDataSize = 4 * MB;
   static const uint32_t kPageCount = 50;
 
-  yase::BufferManager::Initialize(kPageCount);
+  dbms_kernal::BufferManager::Initialize(kPageCount);
 
-  yase::Table table("mytable", kRecordSize);
-  uint16_t max_nrecs_per_page = yase::DataPage::GetCapacity(kRecordSize);
+  dbms_kernal::Table table("mytable", kRecordSize);
+  uint16_t max_nrecs_per_page = dbms_kernal::DataPage::GetCapacity(kRecordSize);
 
   for (uint32_t p = 0; p < kDataSize / PAGE_SIZE; ++p) {
     for (uint64_t i = 0; i < max_nrecs_per_page; ++i) {
       char *record = (char *)&i;
-      yase::RID rid = table.Insert(nullptr, record);
+      dbms_kernal::RID rid = table.Insert(nullptr, record);
       ASSERT_TRUE(rid.IsValid());
       ASSERT_EQ(rid.GetSlotId(), i % max_nrecs_per_page);
       ASSERT_EQ(rid.GetPageNum(), p);
@@ -383,7 +383,7 @@ GTEST_TEST(Table, SimpleTableTest) {
   uint32_t deleted = 0;
   for (uint32_t p = 0; p < kDataSize / PAGE_SIZE; ++p) {
     for (uint64_t i = 0; i < max_nrecs_per_page; ++i) {
-      yase::RID rid(yase::PageId(table.GetFileId(), p), i);
+      dbms_kernal::RID rid(dbms_kernal::PageId(table.GetFileId(), p), i);
 
       bool success = table.Read(rid, (void *)&value);
       ASSERT_TRUE(success);
@@ -401,7 +401,7 @@ GTEST_TEST(Table, SimpleTableTest) {
   for (uint64_t i = 1; i < max_nrecs_per_page; i += 2) {
     uint64_t v = i + 27;
     char *record = (char *)&v;
-    yase::RID rid(yase::PageId(table.GetFileId(), p), i);
+    dbms_kernal::RID rid(dbms_kernal::PageId(table.GetFileId(), p), i);
     bool success = table.Update(nullptr, rid, record);
     ASSERT_TRUE(success);
 
@@ -411,10 +411,10 @@ GTEST_TEST(Table, SimpleTableTest) {
 
   for (uint64_t i = 0; i < deleted; ++i) {
     char *record = (char *)&i;
-    yase::RID r = table.Insert(nullptr, record);
+    dbms_kernal::RID r = table.Insert(nullptr, record);
     ASSERT_TRUE(r.IsValid());
   }
-  yase::BufferManager::Uninitialize();
+  dbms_kernal::BufferManager::Uninitialize();
 }
 
 // Delete a record then insert a new one on the same page; the new insert reuses
@@ -422,12 +422,12 @@ GTEST_TEST(Table, SimpleTableTest) {
 TEST_F(TableTests, InsertDeleteInsertSlotReuse) {
   NewTable();
   uint64_t val = 10;
-  yase::RID first = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID first = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(first.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, first));
 
   uint64_t val2 = 20;
-  yase::RID second = table->Insert(nullptr, (char *)&val2);
+  dbms_kernal::RID second = table->Insert(nullptr, (char *)&val2);
   ASSERT_TRUE(second.IsValid());
   ASSERT_EQ(second.GetPageNum(), first.GetPageNum());
   ASSERT_EQ(second.GetSlotId(), first.GetSlotId());
@@ -437,13 +437,13 @@ TEST_F(TableTests, InsertDeleteInsertSlotReuse) {
 // back and verify all values are correct
 TEST_F(TableTests, MultiPageInsertRead) {
   NewTable();
-  uint16_t cap = yase::DataPage::GetCapacity(kRecordSize);
+  uint16_t cap = dbms_kernal::DataPage::GetCapacity(kRecordSize);
   static const uint32_t kExtra = 5;
   uint32_t total = 2 * cap + kExtra;
-  std::vector<yase::RID> rids;
+  std::vector<dbms_kernal::RID> rids;
   for (uint32_t i = 0; i < total; ++i) {
     uint64_t val = i;
-    yase::RID rid = table->Insert(nullptr, (char *)&val);
+    dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
     ASSERT_TRUE(rid.IsValid());
     rids.push_back(rid);
   }
@@ -464,13 +464,13 @@ TEST_F(TableTests, ConcurrentInsert) {
   NewTable();
   static const uint32_t kWorkers = 4;
   static const uint32_t kInsertsPerThread = 50;
-  std::vector<std::vector<yase::RID>> results(kWorkers);
+  std::vector<std::vector<dbms_kernal::RID>> results(kWorkers);
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&, i]() {
       for (uint32_t j = 0; j < kInsertsPerThread; ++j) {
         uint64_t val = i * 1000 + j;
-        yase::RID rid = table->Insert(nullptr, (char *)&val);
+        dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
         ASSERT_TRUE(rid.IsValid());
         results[i].push_back(rid);
       }
@@ -491,7 +491,7 @@ TEST_F(TableTests, ConcurrentInsert) {
 TEST_F(TableTests, ConcurrentRead) {
   NewTable();
   uint64_t val = 0xCAFEBABE;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kReaders = 8;
@@ -512,7 +512,7 @@ TEST_F(TableTests, ConcurrentDelete) {
   NewTable();
   static const uint32_t kWorkers = 4;
   static const uint32_t kPerThread = 25;
-  std::vector<yase::RID> rids;
+  std::vector<dbms_kernal::RID> rids;
   for (uint32_t i = 0; i < kWorkers * kPerThread; ++i) {
     uint64_t val = i;
     rids.push_back(table->Insert(nullptr, (char *)&val));
@@ -539,7 +539,7 @@ TEST_F(TableTests, ConcurrentUpdate) {
   NewTable();
   static const uint32_t kWorkers = 4;
   static const uint32_t kPerThread = 25;
-  std::vector<yase::RID> rids;
+  std::vector<dbms_kernal::RID> rids;
   for (uint32_t i = 0; i < kWorkers * kPerThread; ++i) {
     uint64_t val = 0;
     rids.push_back(table->Insert(nullptr, (char *)&val));
@@ -570,7 +570,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
   NewTable();
   // pre-insert a record so readers have a valid slot to read before the race
   uint64_t pre_val = 0xAAAAAAAA;
-  yase::RID rid = table->Insert(nullptr, (char *)&pre_val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&pre_val);
   ASSERT_TRUE(rid.IsValid());
 
   uint64_t new_val = 0xBBBBBBBB;
@@ -606,7 +606,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
 TEST_F(TableTests, ConcurrentDeleteContention) {
   NewTable();
   uint64_t val = 42;
-  yase::RID rid = table->Insert(nullptr, (char *)&val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -630,7 +630,7 @@ TEST_F(TableTests, ConcurrentDeleteContention) {
 TEST_F(TableTests, ConcurrentUpdateContention) {
   NewTable();
   uint64_t init_val = 0;
-  yase::RID rid = table->Insert(nullptr, (char *)&init_val);
+  dbms_kernal::RID rid = table->Insert(nullptr, (char *)&init_val);
   ASSERT_TRUE(rid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -656,7 +656,7 @@ TEST_F(TableTests, ConcurrentUpdateContention) {
 TEST_F(TableTests, ConcurrentMixed) {
   NewTable();
   static const uint32_t kRecords = 20;
-  std::vector<yase::RID> rids;
+  std::vector<dbms_kernal::RID> rids;
   for (uint32_t i = 0; i < kRecords; ++i) {
     uint64_t val = i;
     rids.push_back(table->Insert(nullptr, (char *)&val));

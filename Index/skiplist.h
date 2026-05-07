@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "../yase_internal.h"
+#include <Include/types.h>
 #include <gtest/gtest_prod.h>
 
 // In-memory skip list index (active implementation)
@@ -13,7 +13,7 @@
 // - Maps key -> RID (Alternative 2 unclustered index)
 // - See pskiplist.h for the persistent variant (incomplete)
 
-namespace yase {
+namespace dbms_kernal {
 
 // Skip list node (tower)
 struct SkipListNode {
@@ -106,4 +106,4 @@ struct SkipList {
   pthread_mutex_t height_mutex;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

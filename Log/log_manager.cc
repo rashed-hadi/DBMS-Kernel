@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include "log_manager.h"
 
-namespace yase {
+namespace dbms_kernal {
 
 LogManager *LogManager::instance = nullptr;
 
@@ -428,5 +428,5 @@ bool LogManager::TruncateLog() {
   return true;
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 

@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "../yase_internal.h"
+#include <Include/types.h>
 #include <atomic>
 #include <mutex>
 
-namespace yase {
+namespace dbms_kernal {
 
 // Low-level primitives for reading and writing pages
 struct BaseFile {
@@ -47,4 +47,4 @@ struct BaseFile {
   std::mutex file_lock;
 };
 
-} // namespace yase
+}  // namespace dbms_kernal

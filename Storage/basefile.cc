@@ -6,7 +6,7 @@
 #include <unistd.h>
 #include <mutex>
 
-namespace yase {
+namespace dbms_kernal {
 
 BaseFile::BaseFile(std::string name) {
   // check for empty input
@@ -152,4 +152,4 @@ PageId BaseFile::CreatePage() {
   return pid;
 
 }
-}  // namespace yase
+}  // namespace dbms_kernal

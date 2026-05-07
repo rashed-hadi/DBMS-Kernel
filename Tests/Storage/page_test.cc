@@ -5,17 +5,17 @@
 #include <gtest/gtest.h>
 
 #include <Storage/page.h>
-#include <yase_internal.h>
+#include <Include/types.h>
 
 // Core CRUD correctness (Insert/Read/Delete/Update) is covered by the Table
 // test suite. These tests target the lower-level mechanics that a Table-level
 // failure cannot pinpoint: capacity formula, bit array, record count, slot reuse.
 
 static const uint16_t kRecordSize = 8;
-static const uint16_t kCap       = yase::DataPage::GetCapacity(kRecordSize);
+static const uint16_t kCap       = dbms_kernal::DataPage::GetCapacity(kRecordSize);
 // DataPage has no PageId of its own; only GetSlotId() is used by its methods.
 // kTestPid is a consistent dummy used to construct valid RIDs for all tests.
-static const yase::PageId kTestPid(1, 0);
+static const dbms_kernal::PageId kTestPid(1, 0);
 
 // SetUp resets the shared page to a clean state before every test so that
 // inserts, deletes, and bit-array changes from one test never bleed into the
@@ -23,10 +23,10 @@ static const yase::PageId kTestPid(1, 0);
 // the slot portion of a RID — the file/page fields are irrelevant at this layer.
 class DataPageTests : public ::testing::Test {
  protected:
-  yase::DataPage page{kRecordSize};
+  dbms_kernal::DataPage page{kRecordSize};
 
   void SetUp() override {
-    page = yase::DataPage(kRecordSize);
+    page = dbms_kernal::DataPage(kRecordSize);
   }
 };
 
@@ -53,8 +53,8 @@ TEST_F(DataPageTests, CapacityFormula) {
 
 // Larger record_size produces strictly smaller capacity
 TEST_F(DataPageTests, CapacityVariesWithRecordSize) {
-  uint16_t small_cap = yase::DataPage::GetCapacity(4);
-  uint16_t large_cap = yase::DataPage::GetCapacity(64);
+  uint16_t small_cap = dbms_kernal::DataPage::GetCapacity(4);
+  uint16_t large_cap = dbms_kernal::DataPage::GetCapacity(64);
   ASSERT_GT(small_cap, large_cap);
 }
 
@@ -92,7 +92,7 @@ TEST_F(DataPageTests, SlotOccupiedAfterDelete) {
   uint64_t val = 42;
   uint32_t slot;
   page.Insert((char *)&val, slot);
-  yase::RID rid(kTestPid, slot);
+  dbms_kernal::RID rid(kTestPid, slot);
   page.Delete(rid);
   ASSERT_FALSE(page.SlotOccupied(slot));
 }
@@ -107,12 +107,12 @@ TEST_F(DataPageTests, BitIsolation) {
     page.Insert((char *)&val, slot);
   }
   // delete slot 8 (second byte), verify slot 7 (first byte) is unaffected
-  yase::RID rid8(kTestPid, 8);
+  dbms_kernal::RID rid8(kTestPid, 8);
   page.Delete(rid8);
   ASSERT_FALSE(page.SlotOccupied(8));
   ASSERT_TRUE(page.SlotOccupied(7));
   // delete slot 7, verify slot 6 is unaffected and slot 8 stays clear
-  yase::RID rid7(kTestPid, 7);
+  dbms_kernal::RID rid7(kTestPid, 7);
   page.Delete(rid7);
   ASSERT_FALSE(page.SlotOccupied(7));
   ASSERT_TRUE(page.SlotOccupied(6));
@@ -141,7 +141,7 @@ TEST_F(DataPageTests, DeleteCountDecrement) {
     page.Insert((char *)&val, slots[i]);
   }
   for (int i = 0; i < 5; ++i) {
-    yase::RID rid(kTestPid, slots[i]);
+    dbms_kernal::RID rid(kTestPid, slots[i]);
     page.Delete(rid);
     ASSERT_EQ(page.GetRecordCount(), 4 - i);
   }
@@ -154,7 +154,7 @@ TEST_F(DataPageTests, UpdateCountUnchanged) {
   page.Insert((char *)&val, slot);
   uint16_t count_before = page.GetRecordCount();
   uint64_t new_val = 99;
-  yase::RID rid(kTestPid, slot);
+  dbms_kernal::RID rid(kTestPid, slot);
   page.Update(rid, (char *)&new_val);
   ASSERT_EQ(page.GetRecordCount(), count_before);
 }
@@ -171,7 +171,7 @@ TEST_F(DataPageTests, InsertSlotReuse) {
   page.Insert((char *)&val, slot1);
   page.Insert((char *)&val, slot2);
   // delete the first slot then insert; must reclaim slot0 not slot3
-  yase::RID rid(kTestPid, slot0);
+  dbms_kernal::RID rid(kTestPid, slot0);
   page.Delete(rid);
   uint32_t reused_slot;
   page.Insert((char *)&val, reused_slot);
@@ -189,11 +189,11 @@ TEST_F(DataPageTests, UpdateIsolation) {
   page.Insert((char *)&c, slot_c);
   // update slot_b to a new value; slots a and c must be unchanged
   uint64_t new_b = 0xDDDDDDDDDDDDDDDD;
-  yase::RID rid_b(kTestPid, slot_b);
+  dbms_kernal::RID rid_b(kTestPid, slot_b);
   page.Update(rid_b, (char *)&new_b);
   uint64_t out = 0;
-  yase::RID rid_a(kTestPid, slot_a);
-  yase::RID rid_c(kTestPid, slot_c);
+  dbms_kernal::RID rid_a(kTestPid, slot_a);
+  dbms_kernal::RID rid_c(kTestPid, slot_c);
   page.Read(rid_a, &out);
   ASSERT_EQ(out, a);
   page.Read(rid_c, &out);
@@ -216,7 +216,7 @@ TEST_F(DataPageTests, FillDeleteRefill) {
   ASSERT_EQ(page.GetRecordCount(), kCap);
   // delete all records
   for (uint16_t i = 0; i < kCap; ++i) {
-    yase::RID rid(kTestPid, slots[i]);
+    dbms_kernal::RID rid(kTestPid, slots[i]);
     ASSERT_TRUE(page.Delete(rid));
   }
   ASSERT_EQ(page.GetRecordCount(), 0);
@@ -244,14 +244,14 @@ TEST_F(DataPageTests, InsertUpdateDeleteCycle) {
   ASSERT_EQ(page.GetRecordCount(), 5);
   // update the middle record and read it back
   uint64_t updated = 999;
-  yase::RID rid2(kTestPid, slots[2]);
+  dbms_kernal::RID rid2(kTestPid, slots[2]);
   ASSERT_TRUE(page.Update(rid2, (char *)&updated));
   uint64_t out = 0;
   page.Read(rid2, &out);
   ASSERT_EQ(out, updated);
   ASSERT_EQ(page.GetRecordCount(), 5);
   // delete the first record; slot must be free, count drops
-  yase::RID rid0(kTestPid, slots[0]);
+  dbms_kernal::RID rid0(kTestPid, slots[0]);
   ASSERT_TRUE(page.Delete(rid0));
   ASSERT_FALSE(page.SlotOccupied(slots[0]));
   ASSERT_EQ(page.GetRecordCount(), 4);

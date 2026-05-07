@@ -1,4 +1,4 @@
-// DBMS - Database Management System
+// DBMS Kernel
 // Author - Rashed Hadi
 
 #pragma once
@@ -8,7 +8,7 @@
 
 #include <glog/logging.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 // Page ID - a 64-bit integer
 // Structure of the Page ID:
@@ -98,4 +98,4 @@ struct Transaction {
   inline bool IsCommitted() { return state == kStateCommitted; }
   inline bool IsInProgress() { return state == kStateInProgress; }
 };
-} // namespace yase
+}  // namespace dbms_kernal

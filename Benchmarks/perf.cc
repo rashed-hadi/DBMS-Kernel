@@ -4,7 +4,7 @@
 #include <iomanip>
 #include "perf.h"
 
-namespace yase {
+namespace dbms_kernal {
 
 PerformanceTest::PerformanceTest(uint32_t threads, uint32_t seconds) {
   // Initialize environment using passed in parameters and default values
@@ -81,4 +81,4 @@ void PerformanceTest::Run() {
   std::cout << "All," << total_commits / (float)seconds << "," << total_aborts / (float)seconds << std::endl;
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal

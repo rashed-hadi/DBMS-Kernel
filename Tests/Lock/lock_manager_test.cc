@@ -9,12 +9,12 @@
 #include <Lock/lock_manager.h>
 #include <Log/log_manager.h>
 #include <Storage/table.h>
-#include <yase_internal.h>
+#include <Include/types.h>
 
 #include <glog/logging.h>
 #include <gtest/gtest.h>
 
-namespace yase {
+namespace dbms_kernal {
 
 class LockManagerTests : public ::testing::Test {
  protected:
@@ -964,14 +964,14 @@ TEST_F(LockManagerTests, ConcurrentSHXLContention) {
   ASSERT_FALSE(has_xl && has_sh);
 }
 
-}  // namespace yase
+}  // namespace dbms_kernal
 
 int main(int argc, char **argv) {
-  yase::LogManager::Initialize("log_file", 1);
+  dbms_kernal::LogManager::Initialize("log_file", 1);
   ::google::InitGoogleLogging(argv[0]);
   ::testing::InitGoogleTest(&argc, argv);
   int result = RUN_ALL_TESTS();
-  yase::LogManager::Uninitialize();
+  dbms_kernal::LogManager::Uninitialize();
   remove("log_file");
   return result;
 }
