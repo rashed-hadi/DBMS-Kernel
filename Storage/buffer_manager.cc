@@ -5,7 +5,7 @@
 #include <mutex>
 #include "../Log/log_manager.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 BufferManager *BufferManager::instance = nullptr;
 
@@ -329,4 +329,4 @@ void BufferManager::FlushAllDirtyPages() {
     }
     }
 }
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

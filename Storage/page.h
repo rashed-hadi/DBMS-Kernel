@@ -8,7 +8,7 @@
 
 #include <Include/types.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Two types of pages in the system
 // Page layouts (PAGE_SIZE = 4096 bytes):
@@ -117,4 +117,4 @@ struct DirectoryPage {
 
 static_assert(sizeof(DataPage) == PAGE_SIZE, "Wrong data page size");
 static_assert(sizeof(DirectoryPage) == PAGE_SIZE, "Wrong dir page size");
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

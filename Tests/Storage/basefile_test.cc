@@ -12,7 +12,7 @@
 class BaseFileTests : public ::testing::Test {
  protected:
   std::string bfile_name;
-  dbms_kernal::BaseFile *bfile;
+  dbms_kernel::BaseFile *bfile;
 
   void SetUp() override {
     bfile = nullptr;
@@ -29,7 +29,7 @@ class BaseFileTests : public ::testing::Test {
   }
 
   void NewBaseFile() {
-    bfile = new dbms_kernal::BaseFile(bfile_name.c_str());
+    bfile = new dbms_kernel::BaseFile(bfile_name.c_str());
     ASSERT_TRUE(bfile);
   }
 };
@@ -48,7 +48,7 @@ TEST_F(BaseFileTests, NewBaseFileID) {
   ASSERT_GT(first_fd, 0);
 
   // Another file, ID should be greater than first_fd
-  dbms_kernal::BaseFile *another_bfile = new dbms_kernal::BaseFile(bfile_name.c_str());
+  dbms_kernel::BaseFile *another_bfile = new dbms_kernel::BaseFile(bfile_name.c_str());
   ASSERT_TRUE(another_bfile);
   ASSERT_GT(another_bfile->GetId(), first_fd);
   delete another_bfile;
@@ -75,14 +75,14 @@ TEST_F(BaseFileTests, InitSize) {
 // CreatePage on a new file should return a valid PageId
 TEST_F(BaseFileTests, CreatePage) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 }
 
 // The PageId returned by CreatePage must embed the same file ID as the BaseFile
 TEST_F(BaseFileTests, CreatePageFileId) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
   ASSERT_EQ(pid.GetFileId(), (uint32_t)bfile->GetId());
 }
@@ -93,7 +93,7 @@ TEST_F(BaseFileTests, CreatePageSequential) {
   NewBaseFile();
   static const uint32_t kPages = 5;
   for (uint32_t i = 0; i < kPages; ++i) {
-    dbms_kernal::PageId pid = bfile->CreatePage();
+    dbms_kernel::PageId pid = bfile->CreatePage();
     ASSERT_TRUE(pid.IsValid());
     ASSERT_EQ(pid.GetPageNum(), i);
   }
@@ -114,7 +114,7 @@ TEST_F(BaseFileTests, CreatePageCountIncrement) {
 // on disk; CreatePage is responsible for zero-initializing the new slot
 TEST_F(BaseFileTests, CreatePageZeroed) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 
   char buf[PAGE_SIZE];
@@ -135,14 +135,14 @@ TEST_F(BaseFileTests, CreatePageZeroed) {
 TEST_F(BaseFileTests, FlushInvalidPid) {
   NewBaseFile();
   char buf[PAGE_SIZE] = {0};
-  bool success = bfile->FlushPage(dbms_kernal::PageId(), buf);
+  bool success = bfile->FlushPage(dbms_kernel::PageId(), buf);
   ASSERT_FALSE(success);
 }
 
 // FlushPage with a null page pointer must return false without touching the file
 TEST_F(BaseFileTests, FlushNullPage) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
   bool success = bfile->FlushPage(pid, nullptr);
   ASSERT_FALSE(success);
@@ -152,7 +152,7 @@ TEST_F(BaseFileTests, FlushNullPage) {
 // overwrite it; LoadPage afterwards must return the new pattern, not the old one
 TEST_F(BaseFileTests, FlushOverwrite) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 
   // Write pattern A: all 0xAA
@@ -179,8 +179,8 @@ TEST_F(BaseFileTests, FlushOverwrite) {
 // both pages must still load the data they were individually flushed with
 TEST_F(BaseFileTests, FlushIsolation) {
   NewBaseFile();
-  dbms_kernal::PageId pid0 = bfile->CreatePage();
-  dbms_kernal::PageId pid1 = bfile->CreatePage();
+  dbms_kernel::PageId pid0 = bfile->CreatePage();
+  dbms_kernel::PageId pid1 = bfile->CreatePage();
   ASSERT_TRUE(pid0.IsValid());
   ASSERT_TRUE(pid1.IsValid());
 
@@ -205,11 +205,11 @@ TEST_F(BaseFileTests, FlushIsolation) {
 // --------
 
 // Create, read and write some pages
-void AccessFile(dbms_kernal::BaseFile *bf, uint32_t npages) {
+void AccessFile(dbms_kernel::BaseFile *bf, uint32_t npages) {
   void *p = malloc(PAGE_SIZE);
   ASSERT_NE(p, nullptr);
   for (uint32_t i = 0; i < npages; ++i) {
-    dbms_kernal::PageId pid = bf->CreatePage();
+    dbms_kernel::PageId pid = bf->CreatePage();
     ASSERT_TRUE(pid.IsValid());
 
     // Load the page, should succeed
@@ -238,7 +238,7 @@ TEST_F(BaseFileTests, LoadEmpty) {
 
   void *p = malloc(PAGE_SIZE);
   ASSERT_NE(p, nullptr);
-  bool success = bfile->LoadPage(dbms_kernal::PageId(0), p);
+  bool success = bfile->LoadPage(dbms_kernel::PageId(0), p);
   free(p);
   ASSERT_FALSE(success);
 }
@@ -246,7 +246,7 @@ TEST_F(BaseFileTests, LoadEmpty) {
 // LoadPage with a null out_buf must return false without crashing
 TEST_F(BaseFileTests, LoadNullBuf) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
   bool success = bfile->LoadPage(pid, nullptr);
   ASSERT_FALSE(success);
@@ -258,7 +258,7 @@ TEST_F(BaseFileTests, LoadInvalidPid) {
 
   char buf[PAGE_SIZE];
   memset(buf, 0xAA, PAGE_SIZE);
-  bool success = bfile->LoadPage(dbms_kernal::PageId(), buf);
+  bool success = bfile->LoadPage(dbms_kernel::PageId(), buf);
   ASSERT_FALSE(success);
 
   // out_buf must be untouched
@@ -271,7 +271,7 @@ TEST_F(BaseFileTests, LoadInvalidPid) {
 // succeed and return a buffer containing all-zeros
 TEST_F(BaseFileTests, LoadFreshPage) {
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 
   char buf[PAGE_SIZE];
@@ -307,7 +307,7 @@ TEST_F(BaseFileTests, SingleThreadAccess) {
 // -----------
 
 //thread helper function
-void thread_access(uint32_t num_pages, dbms_kernal::BaseFile *bf) {
+void thread_access(uint32_t num_pages, dbms_kernel::BaseFile *bf) {
   AccessFile(bf, num_pages);
 }
 
@@ -349,7 +349,7 @@ TEST_F(BaseFileTests, ConcurrentCreateUniqueIds) {
 
   NewBaseFile();
 
-  std::vector<dbms_kernal::PageId> all_pids[kThreads];
+  std::vector<dbms_kernel::PageId> all_pids[kThreads];
   std::vector<std::thread> threads;
 
   for (uint32_t i = 0; i < kThreads; ++i) {
@@ -409,7 +409,7 @@ TEST_F(BaseFileTests, ConcurrentFlushIsolation) {
 
   // Pre-create one page per thread on the main thread so each thread has
   // a unique pid to work with
-  std::vector<dbms_kernal::PageId> pids;
+  std::vector<dbms_kernel::PageId> pids;
   for (uint32_t i = 0; i < kThreads; ++i) {
     pids.push_back(bfile->CreatePage());
     ASSERT_TRUE(pids[i].IsValid());
@@ -446,7 +446,7 @@ TEST_F(BaseFileTests, ConcurrentFlushSamePage) {
   static const uint32_t kFlushesPerThread = 100;
 
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 
   char buf_a[PAGE_SIZE], buf_b[PAGE_SIZE];
@@ -494,7 +494,7 @@ TEST_F(BaseFileTests, ConcurrentReadWrite) {
   static const uint32_t kWritesPerWriter = 200;
 
   NewBaseFile();
-  dbms_kernal::PageId pid = bfile->CreatePage();
+  dbms_kernel::PageId pid = bfile->CreatePage();
   ASSERT_TRUE(pid.IsValid());
 
   char write_buf[PAGE_SIZE];

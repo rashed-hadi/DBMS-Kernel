@@ -14,7 +14,7 @@
 #include "file.h"
 #include "page.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 struct BufferManager;
 
@@ -122,4 +122,4 @@ struct BufferManager {
   // add a lock for synchronization
   std::mutex buffer_lock;
 };
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

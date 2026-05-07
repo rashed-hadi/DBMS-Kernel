@@ -8,7 +8,7 @@
 #include <glog/logging.h>
 #include <sys/types.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // insert page helper to find a valid slot
 bool DataPage::AllocateSlot(uint32_t &out_slot_id) {
@@ -118,4 +118,4 @@ uint16_t DataPage::GetCapacity(uint16_t record_size) {
   return nrecs;
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

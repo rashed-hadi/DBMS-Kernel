@@ -7,7 +7,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Low-level primitives for reading and writing pages
 struct BaseFile {
@@ -47,4 +47,4 @@ struct BaseFile {
   std::mutex file_lock;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

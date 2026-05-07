@@ -19,7 +19,7 @@
 static const uint32_t kMaxRecordSize = 4000;
 static thread_local char tls_rec_arena[kMaxRecordSize];
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 class LogManagerTests : public ::testing::Test {
  protected:
@@ -85,18 +85,18 @@ TEST_F(LogManagerTests, Insert) {
   NewLogManager();
 
   // Fake RID
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Insert);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Insert);
   ASSERT_EQ(0, memcmp(tls_rec_arena, rec->payload, kRecordSize));
   ASSERT_EQ(rec->payload_size, kRecordSize);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ((uint64_t)lm->current_lsn, lm->logbuf_offset);
-  ASSERT_EQ(kRecordSize + sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN),
+  ASSERT_EQ(kRecordSize + sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN),
             lm->logbuf_offset);
 }
 
@@ -105,18 +105,18 @@ TEST_F(LogManagerTests, Insert_MultipleLSNOffsets) {
   static const uint32_t kRecordSize = 128;
   NewLogManager();
 
-  uint32_t size_per_rec = sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN) + kRecordSize;
+  uint32_t size_per_rec = sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN) + kRecordSize;
 
   for (uint32_t i = 0; i < 3; ++i) {
-    dbms_kernal::RID rid(i);
+    dbms_kernel::RID rid(i);
     uint64_t pre_lsn = lm->GetCurrentLSN();
 
     bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
 
-    dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)(lm->logbuf + pre_lsn);
-    ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Insert);
+    dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)(lm->logbuf + pre_lsn);
+    ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Insert);
     ASSERT_EQ(rec->payload_size, kRecordSize);
     ASSERT_EQ(rec->rid, rid.value);
     ASSERT_EQ(rec->GetChecksum(), pre_lsn);
@@ -133,7 +133,7 @@ TEST_F(LogManagerTests, Insert_OversizedRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogInsert(0, dbms_kernal::RID(1), tls_rec_arena, lm->logbuf_size);
+  bool success = lm->LogInsert(0, dbms_kernel::RID(1), tls_rec_arena, lm->logbuf_size);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -147,7 +147,7 @@ TEST_F(LogManagerTests, Insert_NullRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogInsert(0, dbms_kernal::RID(1), nullptr, kRecordSize);
+  bool success = lm->LogInsert(0, dbms_kernel::RID(1), nullptr, kRecordSize);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -157,17 +157,17 @@ TEST_F(LogManagerTests, Insert_NullRecord) {
 TEST_F(LogManagerTests, Insert_ZeroLength) {
   NewLogManager();
 
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogInsert(0, rid, tls_rec_arena, 0);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Insert);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Insert);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
-  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernal::LogRecord) +
-      sizeof(dbms_kernal::LogManager::LSN));
+  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernel::LogRecord) +
+      sizeof(dbms_kernel::LogManager::LSN));
 }
 
 // ----------------
@@ -185,19 +185,19 @@ TEST_F(LogManagerTests, Update) {
   memset(after_buf, 0xBB, kRecordSize);
 
   // Fake RID
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogUpdate(0, rid, befor_buf, after_buf, kRecordSize);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Update);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Update);
   ASSERT_EQ(rec->payload_size, 2 * kRecordSize);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
   ASSERT_EQ(0, memcmp(befor_buf, rec->payload, kRecordSize));
   ASSERT_EQ(0, memcmp(after_buf, rec->payload + kRecordSize, kRecordSize));
   ASSERT_EQ((uint64_t)lm->current_lsn, lm->logbuf_offset);
-  ASSERT_EQ(2 * kRecordSize + sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN),
+  ASSERT_EQ(2 * kRecordSize + sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN),
             lm->logbuf_offset);
 }
 
@@ -208,7 +208,7 @@ TEST_F(LogManagerTests, Update_OversizedRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogUpdate(0, dbms_kernal::RID(1), tls_rec_arena,
+  bool success = lm->LogUpdate(0, dbms_kernel::RID(1), tls_rec_arena,
                                tls_rec_arena, lm->logbuf_size);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
@@ -223,11 +223,11 @@ TEST_F(LogManagerTests, Update_NullRecord) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogUpdate(0, dbms_kernal::RID(1), nullptr, tls_rec_arena, kRecordSize);
+  bool success = lm->LogUpdate(0, dbms_kernel::RID(1), nullptr, tls_rec_arena, kRecordSize);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
 
-  success = lm->LogUpdate(0, dbms_kernal::RID(1), tls_rec_arena, nullptr, kRecordSize);
+  success = lm->LogUpdate(0, dbms_kernel::RID(1), tls_rec_arena, nullptr, kRecordSize);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
@@ -237,17 +237,17 @@ TEST_F(LogManagerTests, Update_NullRecord) {
 TEST_F(LogManagerTests, Update_ZeroLength) {
   NewLogManager();
 
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogUpdate(0, rid, tls_rec_arena, tls_rec_arena, 0);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Update);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Update);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
-  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernal::LogRecord) +
-      sizeof(dbms_kernal::LogManager::LSN));
+  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernel::LogRecord) +
+      sizeof(dbms_kernel::LogManager::LSN));
 }
 
 // ----------------
@@ -263,12 +263,12 @@ TEST_F(LogManagerTests, Delete) {
   memset(before_buf, 0xCC, kRecordSize);
 
   // Fake RID
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogDelete(0, rid, before_buf, kRecordSize);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Delete);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Delete);
   ASSERT_EQ(rec->payload_size, kRecordSize);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->GetChecksum(), 0);
@@ -283,14 +283,14 @@ TEST_F(LogManagerTests, Delete_AutoFlush) {
   char before_buf[kRecordSize];
   memset(before_buf, 0xDD, kRecordSize);
 
-  uint32_t delete_rec_size = sizeof(dbms_kernal::LogRecord) + kRecordSize +
-        sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t delete_rec_size = sizeof(dbms_kernel::LogRecord) + kRecordSize +
+        sizeof(dbms_kernel::LogManager::LSN);
 
   // Leave one byte fewer than needed so auto-flush triggers
   lm->logbuf_offset = lm->logbuf_size - (delete_rec_size - 1);
   lm->current_lsn = lm->logbuf_offset;
 
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   bool success = lm->LogDelete(0, rid, before_buf, kRecordSize);
   ASSERT_TRUE(success);
 
@@ -299,8 +299,8 @@ TEST_F(LogManagerTests, Delete_AutoFlush) {
   // Delete record now sits at the start of the freshly reset buffer
   ASSERT_EQ(lm->logbuf_offset, delete_rec_size);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Delete);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Delete);
   ASSERT_EQ(rec->payload_size, kRecordSize);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(0, memcmp(rec->payload, before_buf, kRecordSize));
@@ -310,7 +310,7 @@ TEST_F(LogManagerTests, Delete_AutoFlush) {
 TEST_F(LogManagerTests, Delete_ZeroSizeBuffer) {
   NewLogManager(0);
 
-  bool success = lm->LogDelete(0, dbms_kernal::RID(1), tls_rec_arena, 4);
+  bool success = lm->LogDelete(0, dbms_kernel::RID(1), tls_rec_arena, 4);
   ASSERT_FALSE(success);
 }
 
@@ -337,34 +337,34 @@ TEST_F(LogManagerTests, CommitAbortEnd) {
   ASSERT_TRUE(success);
 
   // Verify content
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Commit);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Commit);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, tid1);
   ASSERT_EQ(rec->GetChecksum(), 0);
 
-  rec = (dbms_kernal::LogRecord *)((char *)rec + sizeof(dbms_kernal::LogRecord) +
-         sizeof(dbms_kernal::LogManager::LSN));
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Abort);
+  rec = (dbms_kernel::LogRecord *)((char *)rec + sizeof(dbms_kernel::LogRecord) +
+         sizeof(dbms_kernel::LogManager::LSN));
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, tid2);
-  ASSERT_EQ(rec->GetChecksum(), sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN));
+  ASSERT_EQ(rec->GetChecksum(), sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN));
 
-  rec = (dbms_kernal::LogRecord *)((char *)rec + (sizeof(dbms_kernal::LogRecord) +
-         sizeof(dbms_kernal::LogManager::LSN)));
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::End);
+  rec = (dbms_kernel::LogRecord *)((char *)rec + (sizeof(dbms_kernel::LogRecord) +
+         sizeof(dbms_kernel::LogManager::LSN)));
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, tid3);
-  ASSERT_EQ(rec->GetChecksum(), 2 * (sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN)));
+  ASSERT_EQ(rec->GetChecksum(), 2 * (sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN)));
 }
 
 // Fill buffer to within 23 bytes, call LogCommit; auto-flush triggers (tests now-fixed bug path)
 TEST_F(LogManagerTests, Commit_AutoFlush) {
   NewLogManager();
 
-  uint32_t commit_rec_size = sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t commit_rec_size = sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN);
 
   // Leave one byte fewer than needed so auto-flush triggers
   lm->logbuf_offset = lm->logbuf_size - (commit_rec_size - 1);
@@ -376,8 +376,8 @@ TEST_F(LogManagerTests, Commit_AutoFlush) {
   ASSERT_GT(lm->durable_lsn, 0);
   ASSERT_EQ(lm->logbuf_offset, commit_rec_size);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Commit);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Commit);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, (uint64_t)999);
 }
@@ -402,20 +402,20 @@ TEST_F(LogManagerTests, Abort) {
   bool success = lm->LogAbort(tid);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Abort);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->GetChecksum(), 0);
-  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN));
+  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN));
 }
 
 // Fill buffer to within 23 bytes, call LogAbort; auto-flush triggers, returns true
 TEST_F(LogManagerTests, Abort_AutoFlush) {
   NewLogManager();
 
-  uint32_t abort_rec_size = sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t abort_rec_size = sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN);
 
   lm->logbuf_offset = lm->logbuf_size - (abort_rec_size - 1);
   lm->current_lsn = lm->logbuf_offset;
@@ -426,8 +426,8 @@ TEST_F(LogManagerTests, Abort_AutoFlush) {
   ASSERT_GT(lm->durable_lsn, 0);
   ASSERT_EQ(lm->logbuf_offset, abort_rec_size);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::Abort);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::Abort);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, (uint64_t)42);
 }
@@ -452,20 +452,20 @@ TEST_F(LogManagerTests, End) {
   bool success = lm->LogEnd(tid);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::End);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->GetChecksum(), 0);
-  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN));
+  ASSERT_EQ(lm->logbuf_offset, sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN));
 }
 
 // Fill buffer to within 23 bytes, call LogEnd; auto-flush triggers, returns true
 TEST_F(LogManagerTests, End_AutoFlush) {
   NewLogManager();
 
-  uint32_t end_rec_size = sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t end_rec_size = sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN);
 
   lm->logbuf_offset = lm->logbuf_size - (end_rec_size - 1);
   lm->current_lsn = lm->logbuf_offset;
@@ -476,8 +476,8 @@ TEST_F(LogManagerTests, End_AutoFlush) {
   ASSERT_GT(lm->durable_lsn, 0);
   ASSERT_EQ(lm->logbuf_offset, end_rec_size);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::End);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::End);
   ASSERT_EQ(rec->payload_size, 0);
   ASSERT_EQ(rec->tid, (uint64_t)42);
 }
@@ -510,7 +510,7 @@ struct DirPayload {
 TEST_F(LogManagerTests, DirUpdate) {
   NewLogManager();
 
-  dbms_kernal::PageId dir_pid(1, 0);
+  dbms_kernel::PageId dir_pid(1, 0);
   uint32_t entry_idx = 5;
   uint16_t old_free_slots = 3;
   bool old_allocated = true;
@@ -524,8 +524,8 @@ TEST_F(LogManagerTests, DirUpdate) {
                                   new_free_slots, new_allocated, new_created);
   ASSERT_TRUE(success);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::DirUpdate);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::DirUpdate);
   ASSERT_EQ(rec->rid, dir_pid.value);
   ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
   ASSERT_EQ(rec->GetChecksum(), 0);
@@ -547,7 +547,7 @@ TEST_F(LogManagerTests, DirUpdate_InvalidPid) {
   uint32_t saved_offset = lm->logbuf_offset;
   uint64_t saved_lsn = lm->GetCurrentLSN();
 
-  bool success = lm->LogDirUpdate(0, dbms_kernal::PageId(), 0, 5, true, true, 4, true, true);
+  bool success = lm->LogDirUpdate(0, dbms_kernel::PageId(), 0, 5, true, true, 4, true, true);
   ASSERT_FALSE(success);
   ASSERT_EQ(lm->logbuf_offset, saved_offset);
   ASSERT_EQ(lm->GetCurrentLSN(), saved_lsn);
@@ -557,7 +557,7 @@ TEST_F(LogManagerTests, DirUpdate_InvalidPid) {
 TEST_F(LogManagerTests, DirUpdate_ZeroSizeBuffer) {
   NewLogManager(0);
 
-  bool success = lm->LogDirUpdate(0, dbms_kernal::PageId(1, 0), 0, 5, true, true, 4, true, true);
+  bool success = lm->LogDirUpdate(0, dbms_kernel::PageId(1, 0), 0, 5, true, true, 4, true, true);
   ASSERT_FALSE(success);
 }
 
@@ -565,20 +565,20 @@ TEST_F(LogManagerTests, DirUpdate_ZeroSizeBuffer) {
 TEST_F(LogManagerTests, DirUpdate_AutoFlush) {
   NewLogManager();
 
-  uint32_t dir_rec_size = sizeof(dbms_kernal::LogRecord) + sizeof(DirPayload) +
-        sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t dir_rec_size = sizeof(dbms_kernel::LogRecord) + sizeof(DirPayload) +
+        sizeof(dbms_kernel::LogManager::LSN);
   lm->logbuf_offset = lm->logbuf_size - (dir_rec_size - 1);
   lm->current_lsn = lm->logbuf_offset;
 
-  dbms_kernal::PageId dir_pid(1, 0);
+  dbms_kernel::PageId dir_pid(1, 0);
   bool success = lm->LogDirUpdate(0, dir_pid, 3, 7, true, true, 6, true, true);
   ASSERT_TRUE(success);
 
   ASSERT_GT(lm->durable_lsn, 0);
   ASSERT_EQ(lm->logbuf_offset, dir_rec_size);
 
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
-  ASSERT_EQ(rec->type, dbms_kernal::LogRecord::DirUpdate);
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
+  ASSERT_EQ(rec->type, dbms_kernel::LogRecord::DirUpdate);
   ASSERT_EQ(rec->rid, dir_pid.value);
 
   DirPayload *p = (DirPayload *)rec->payload;
@@ -596,10 +596,10 @@ TEST_F(LogManagerTests, DirUpdate_AutoFlush) {
 TEST_F(LogManagerTests, DirUpdate_MultipleLSNOffsets) {
   NewLogManager();
 
-  uint32_t dir_rec_size = sizeof(dbms_kernal::LogRecord) + sizeof(DirPayload) + sizeof(dbms_kernal::LogManager::LSN);
+  uint32_t dir_rec_size = sizeof(dbms_kernel::LogRecord) + sizeof(DirPayload) + sizeof(dbms_kernel::LogManager::LSN);
 
   for (uint32_t i = 0; i < 3; ++i) {
-    dbms_kernal::PageId dir_pid(1, i);
+    dbms_kernel::PageId dir_pid(1, i);
     uint64_t pre_lsn = lm->GetCurrentLSN();
     uint16_t old_fs = (uint16_t)(10 - i);
     uint16_t new_fs = (uint16_t)(10 - i - 1);
@@ -609,8 +609,8 @@ TEST_F(LogManagerTests, DirUpdate_MultipleLSNOffsets) {
                                     new_fs, true, (bool)(i % 2 == 0));
     ASSERT_TRUE(success);
 
-    dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)(lm->logbuf + pre_lsn);
-    ASSERT_EQ(rec->type, dbms_kernal::LogRecord::DirUpdate);
+    dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)(lm->logbuf + pre_lsn);
+    ASSERT_EQ(rec->type, dbms_kernel::LogRecord::DirUpdate);
     ASSERT_EQ(rec->rid, dir_pid.value);
     ASSERT_EQ(rec->payload_size, sizeof(DirPayload));
     ASSERT_EQ(rec->GetChecksum(), pre_lsn);
@@ -638,7 +638,7 @@ TEST_F(LogManagerTests, InsertOneFlush) {
   NewLogManager();
 
   // Fake RID
-  dbms_kernal::RID rid(100);
+  dbms_kernel::RID rid(100);
   bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
@@ -648,7 +648,7 @@ TEST_F(LogManagerTests, InsertOneFlush) {
   bool succeed = lm->Flush();
   ASSERT_TRUE(succeed);
   ASSERT_EQ(lm->GetDurableLSN(),
-            (sizeof(dbms_kernal::LogRecord) + sizeof(dbms_kernal::LogManager::LSN) + kRecordSize));
+            (sizeof(dbms_kernel::LogRecord) + sizeof(dbms_kernel::LogManager::LSN) + kRecordSize));
   ASSERT_EQ(lm->GetDurableLSN(), lm->GetCurrentLSN());
 }
 
@@ -657,20 +657,20 @@ TEST_F(LogManagerTests, FlushDuringInsert) {
   static const uint32_t kRecordSize = 128;
   NewLogManager();
 
-  uint64_t size_per_rec = sizeof(dbms_kernal::LogRecord) +
-        sizeof(dbms_kernal::LogManager::LSN) + kRecordSize;
+  uint64_t size_per_rec = sizeof(dbms_kernel::LogRecord) +
+        sizeof(dbms_kernel::LogManager::LSN) + kRecordSize;
   uint64_t nrecs_on_flush = 1024 * 1024 / size_per_rec;
 
   // Insert nrecs_on_flush records — buffer fills but auto-flush should not trigger yet
   for (uint32_t i = 0; i < nrecs_on_flush; ++i) {
-    dbms_kernal::RID rid(i);
+    dbms_kernel::RID rid(i);
     bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
   }
   ASSERT_EQ(lm->GetDurableLSN(), 0);
 
   // Insert one more, should trigger a flush
-  dbms_kernal::RID rid(500);
+  dbms_kernel::RID rid(500);
   bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
 
@@ -729,7 +729,7 @@ TEST_F(LogManagerTests, Flush_MultipleCycles) {
 
   uint64_t prev_durable_lsn = 0;
   for (uint32_t cycle = 0; cycle < 3; ++cycle) {
-    dbms_kernal::RID rid(cycle);
+    dbms_kernel::RID rid(cycle);
     bool success = lm->LogInsert(0, rid, tls_rec_arena, kRecordSize);
     ASSERT_TRUE(success);
 
@@ -754,7 +754,7 @@ TEST_F(LogManagerTests, FlushUponCommit) {
 
   // Get a transaction to insert something
   Transaction t;
-  dbms_kernal::RID rid(100);
+  dbms_kernel::RID rid(100);
   bool success = lm->LogUpdate(t.GetTimestamp(), rid, tls_rec_arena, tls_rec_arena, kRecordSize);
   ASSERT_TRUE(success);
   ASSERT_EQ(lm->durable_lsn, 0);
@@ -771,7 +771,7 @@ TEST_F(LogManagerTests, FullCommitSequence) {
   NewLogManager();
 
   Transaction t;
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   uint64_t tid = t.GetTimestamp();
 
   uint32_t insert_rec_size = sizeof(LogRecord) + sizeof(LogManager::LSN) + kRecordSize;
@@ -782,7 +782,7 @@ TEST_F(LogManagerTests, FullCommitSequence) {
   ASSERT_TRUE(success);
 
   // Verify Insert record before commit
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::Insert);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->payload_size, kRecordSize);
@@ -797,7 +797,7 @@ TEST_F(LogManagerTests, FullCommitSequence) {
 
   // LogEnd now sits at buffer[0] after the flush reset logbuf_offset
   ASSERT_EQ(lm->logbuf_offset, end_rec_size);
-  rec = (dbms_kernal::LogRecord *)lm->logbuf;
+  rec = (dbms_kernel::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::End);
   ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->payload_size, 0);
@@ -811,7 +811,7 @@ TEST_F(LogManagerTests, FullAbortSequence) {
   NewLogManager();
 
   Transaction t;
-  dbms_kernal::RID rid(0xbeef);
+  dbms_kernel::RID rid(0xbeef);
   uint64_t tid = t.GetTimestamp();
 
   uint32_t insert_rec_size = sizeof(LogRecord) + sizeof(LogManager::LSN) + kRecordSize;
@@ -822,7 +822,7 @@ TEST_F(LogManagerTests, FullAbortSequence) {
   ASSERT_TRUE(success);
 
   // Verify Insert record before abort
-  dbms_kernal::LogRecord *rec = (dbms_kernal::LogRecord *)lm->logbuf;
+  dbms_kernel::LogRecord *rec = (dbms_kernel::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::Insert);
   ASSERT_EQ(rec->rid, rid.value);
   ASSERT_EQ(rec->payload_size, kRecordSize);
@@ -837,7 +837,7 @@ TEST_F(LogManagerTests, FullAbortSequence) {
 
   // LogEnd now sits at buffer[0] after the flush reset logbuf_offset
   ASSERT_EQ(lm->logbuf_offset, end_rec_size);
-  rec = (dbms_kernal::LogRecord *)lm->logbuf;
+  rec = (dbms_kernel::LogRecord *)lm->logbuf;
   ASSERT_EQ(rec->type, LogRecord::End);
   ASSERT_EQ(rec->tid, tid);
   ASSERT_EQ(rec->payload_size, 0);
@@ -850,11 +850,11 @@ TEST_F(LogManagerTests, FullAbortSequence) {
 // ----------------
 
 static const uint32_t kOps = 1000;
-void insert_log(uint32_t thread_id, dbms_kernal::LogManager *log) {
+void insert_log(uint32_t thread_id, dbms_kernel::LogManager *log) {
   static const uint32_t kRecordSize = 128;
   for (uint32_t i = 0; i < kOps; ++i) {
     // Fake RID
-    dbms_kernal::RID rid(i);
+    dbms_kernel::RID rid(i);
     int op = i % 3;
     if (op == 0) {
       bool success = log->LogInsert(0, rid, tls_rec_arena, kRecordSize);
@@ -891,7 +891,7 @@ TEST_F(LogManagerTests, MultiThread) {
   ASSERT_EQ(lm->GetDurableLSN(), lm->GetCurrentLSN());
 }
 
-void concurrent_flush(dbms_kernal::LogManager *log) {
+void concurrent_flush(dbms_kernel::LogManager *log) {
   bool success = log->Flush();
   ASSERT_TRUE(success);
 }
@@ -904,7 +904,7 @@ TEST_F(LogManagerTests, ConcurrentFlush) {
 
   // Fill buffer with records so threads have something to flush
   for (uint32_t i = 0; i < 100; ++i) {
-    dbms_kernal::RID rid(i);
+    dbms_kernel::RID rid(i);
     ASSERT_TRUE(lm->LogInsert(0, rid, tls_rec_arena, kRecordSize));
   }
 
@@ -922,10 +922,10 @@ TEST_F(LogManagerTests, ConcurrentFlush) {
 }
 
 static const uint32_t kAutoFlushOps = 2000;
-void mixed_log(dbms_kernal::LogManager *log) {
+void mixed_log(dbms_kernel::LogManager *log) {
   static const uint32_t kRecordSize = 128;
   for (uint32_t i = 0; i < kAutoFlushOps; ++i) {
-    dbms_kernal::RID rid(i);
+    dbms_kernel::RID rid(i);
     if (i % 2 == 0) {
       bool success = log->LogInsert(0, rid, tls_rec_arena, kRecordSize);
       ASSERT_TRUE(success);
@@ -959,7 +959,7 @@ TEST_F(LogManagerTests, ConcurrentMixed_AutoFlush) {
   ASSERT_EQ(lm->GetDurableLSN(), lm->GetCurrentLSN());
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel
 
 int main(int argc, char **argv) {
   ::google::InitGoogleLogging(argv[0]);

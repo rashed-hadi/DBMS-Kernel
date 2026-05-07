@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include "log_manager.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 LogManager *LogManager::instance = nullptr;
 
@@ -428,5 +428,5 @@ bool LogManager::TruncateLog() {
   return true;
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel
 

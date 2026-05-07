@@ -13,7 +13,7 @@
 
 #include <Include/types.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 struct LockRequest {
   enum Mode {
@@ -94,4 +94,4 @@ struct LockManager {
   std::mutex latch;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

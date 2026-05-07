@@ -7,7 +7,7 @@
 #include "Storage/page.h"
 #include <vector>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 RecoveryManager *RecoveryManager::instance = nullptr;
 
@@ -260,4 +260,4 @@ void RecoveryManager::Undo() {
   }
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

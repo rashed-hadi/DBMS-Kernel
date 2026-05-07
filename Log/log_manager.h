@@ -7,7 +7,7 @@
 #include <mutex>
 #include <Include/types.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 struct LogRecord {
   enum Type {
@@ -156,4 +156,4 @@ struct LogManager {
   bool TruncateLog();
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

@@ -9,7 +9,7 @@
 
 #include "../Lock/lock_manager.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // table creation is done by page allocation
 Table::Table(std::string name, uint32_t record_size)
@@ -257,4 +257,4 @@ bool Table::Update(Transaction *tx, RID rid, const char *record) {
   bm->UnpinPage(p);
   return success;
 }
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

@@ -7,7 +7,7 @@
 #include "Storage/page.h"
 #include "../Log/log_manager.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 File::File(std::string name, uint16_t record_size) {
   //    BaseFile should be named as "name.dir".
@@ -313,4 +313,4 @@ PageId File::ScavengePage(uint64_t tid) {
   //if we didnt find it we return invalid pid
   return PageId();
 }
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

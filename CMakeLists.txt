@@ -2,7 +2,7 @@
 # Author - Rashed Hadi
 
 cmake_minimum_required(VERSION 3.10)
-project(dbms_kernal)
+project(dbms_kernel)
 
 add_compile_definitions(GLOG_USE_GLOG_EXPORT)
 

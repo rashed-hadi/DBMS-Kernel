@@ -14,7 +14,7 @@
 #include <glog/logging.h>
 #include <gtest/gtest.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 class LockManagerTests : public ::testing::Test {
  protected:
@@ -964,14 +964,14 @@ TEST_F(LockManagerTests, ConcurrentSHXLContention) {
   ASSERT_FALSE(has_xl && has_sh);
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel
 
 int main(int argc, char **argv) {
-  dbms_kernal::LogManager::Initialize("log_file", 1);
+  dbms_kernel::LogManager::Initialize("log_file", 1);
   ::google::InitGoogleLogging(argv[0]);
   ::testing::InitGoogleTest(&argc, argv);
   int result = RUN_ALL_TESTS();
-  dbms_kernal::LogManager::Uninitialize();
+  dbms_kernel::LogManager::Uninitialize();
   remove("log_file");
   return result;
 }

@@ -8,7 +8,7 @@
 
 #include <glog/logging.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Page ID - a 64-bit integer
 // Structure of the Page ID:
@@ -98,4 +98,4 @@ struct Transaction {
   inline bool IsCommitted() { return state == kStateCommitted; }
   inline bool IsInProgress() { return state == kStateInProgress; }
 };
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

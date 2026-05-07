@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <Include/types.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 struct RecoveryManager {
 
@@ -49,4 +49,4 @@ struct RecoveryManager {
   void Undo();
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

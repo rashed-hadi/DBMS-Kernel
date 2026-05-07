@@ -5,7 +5,7 @@
 
 #include <random>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 SkipList::SkipList(uint32_t key_size, uint32_t payload_size) {
   // initializing
@@ -400,4 +400,4 @@ void SkipList::Scan(const char *start_key, uint32_t nkeys, bool inclusive,
   // Unlock level 0 immediately after copying
   pthread_rwlock_unlock(&latches[0]);
 }
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

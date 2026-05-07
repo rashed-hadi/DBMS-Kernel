@@ -13,7 +13,7 @@
 // - Maps key -> RID (Alternative 2 unclustered index)
 // - See pskiplist.h for the persistent variant (incomplete)
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Skip list node (tower)
 struct SkipListNode {
@@ -106,4 +106,4 @@ struct SkipList {
   pthread_mutex_t height_mutex;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

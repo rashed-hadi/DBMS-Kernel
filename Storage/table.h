@@ -6,7 +6,7 @@
 #include "Storage/file.h"
 #include "Storage/page.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Forward declaration to avoid circular includes
 struct Transaction;
@@ -57,4 +57,4 @@ public:
   std::mutex latch;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

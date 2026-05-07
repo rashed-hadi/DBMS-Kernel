@@ -12,7 +12,7 @@
 #include <Storage/buffer_manager.h>
 #include <Storage/table.h>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 struct PerformanceTest {
   // Constructor
@@ -55,4 +55,4 @@ struct PerformanceTest {
   uint32_t seconds;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

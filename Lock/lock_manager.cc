@@ -6,7 +6,7 @@
 
 #include <thread>
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Timestamp counter
 std::atomic<uint64_t> Transaction::ts_counter(0);
@@ -369,4 +369,4 @@ uint64_t Transaction::Abort() {
   return this->GetTimestamp();
 }
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

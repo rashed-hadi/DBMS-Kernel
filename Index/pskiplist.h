@@ -14,7 +14,7 @@
 // - Table member is currently commented out - not yet functional
 // - See skiplist.h for the in-memory variant (active implementation)
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Skip list node (tower)
 struct PSkipListNode {
@@ -104,4 +104,4 @@ struct PSkipList {
   // Table table;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

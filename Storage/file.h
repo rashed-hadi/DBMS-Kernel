@@ -7,7 +7,7 @@
 #include "Storage/basefile.h"
 #include "Storage/page.h"
 
-namespace dbms_kernal {
+namespace dbms_kernel {
 
 // Underlying structure of Table to read/write data
 struct File : public BaseFile {
@@ -44,4 +44,4 @@ struct File : public BaseFile {
   uint16_t record_size;
 };
 
-}  // namespace dbms_kernal
+}  // namespace dbms_kernel

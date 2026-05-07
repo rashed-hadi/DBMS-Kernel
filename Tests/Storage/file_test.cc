@@ -16,17 +16,17 @@ static const uint32_t kRecordSize = 8;
 class FileTests : public ::testing::Test {
  protected:
   std::string file_name;
-  dbms_kernal::File *file;
+  dbms_kernel::File *file;
 
   void SetUp() override {
-    dbms_kernal::BufferManager::Initialize(10);
+    dbms_kernel::BufferManager::Initialize(10);
     file = nullptr;
     file_name = "test_file";
     int ret = system(("rm -rf " + file_name + " " + file_name + ".dir").c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
   }
   void TearDown() override {
-    dbms_kernal::BufferManager::Uninitialize();
+    dbms_kernel::BufferManager::Uninitialize();
     if (file) {
       delete file;
     }
@@ -35,17 +35,17 @@ class FileTests : public ::testing::Test {
   }
 
   void NewFile() {
-    file = new dbms_kernal::File(file_name.c_str(), kRecordSize);
+    file = new dbms_kernel::File(file_name.c_str(), kRecordSize);
     ASSERT_TRUE(file);
   }
 };
 
 // Helper: pin a data page, copy it into out_page, then unpin
-void LoadDataPage(dbms_kernal::PageId pid, dbms_kernal::Page *out_page) {
-  auto *bm = dbms_kernal::BufferManager::Get();
-  dbms_kernal::Page *p = bm->PinPage(pid);
+void LoadDataPage(dbms_kernel::PageId pid, dbms_kernel::Page *out_page) {
+  auto *bm = dbms_kernel::BufferManager::Get();
+  dbms_kernel::Page *p = bm->PinPage(pid);
   ASSERT_NE(p, nullptr);
-  memcpy(out_page->GetDataPage(), p->GetDataPage(), sizeof(dbms_kernal::DataPage));
+  memcpy(out_page->GetDataPage(), p->GetDataPage(), sizeof(dbms_kernel::DataPage));
   bm->UnpinPage(p);
 }
 
@@ -94,12 +94,12 @@ TEST_F(FileTests, InitPageCount) {
 // the data page has record_count=0 and the correct record_size
 TEST_F(FileTests, AllocatePage) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_EQ(file->GetPageCount(), 1u);
   ASSERT_EQ(file->GetDir()->GetPageCount(), 1u);
-  auto page_space = std::unique_ptr<char[]>(new char[sizeof(dbms_kernal::Page)]);
-  dbms_kernal::Page *page = (dbms_kernal::Page *)page_space.get();
+  auto page_space = std::unique_ptr<char[]>(new char[sizeof(dbms_kernel::Page)]);
+  dbms_kernel::Page *page = (dbms_kernel::Page *)page_space.get();
   LoadDataPage(pid, page);
   ASSERT_EQ(page->GetDataPage()->GetRecordCount(), 0);
   ASSERT_EQ(page->GetDataPage()->GetRecordSize(), kRecordSize);
@@ -111,7 +111,7 @@ TEST_F(FileTests, AllocateMultiple) {
   NewFile();
   static const uint32_t kPages = 5;
   for (uint32_t i = 0; i < kPages; ++i) {
-    dbms_kernal::PageId pid = file->AllocatePage(0);
+    dbms_kernel::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
     ASSERT_EQ(pid.GetPageNum(), i);
   }
@@ -125,15 +125,15 @@ TEST_F(FileTests, AllocateDirectoryEntry) {
   file->AllocatePage(0);
   // Verify directory entry flags via PageExists (true) and free_slots via
   // pinning the dir page directly
-  auto *bm = dbms_kernal::BufferManager::Get();
-  dbms_kernal::PageId dir_pid(file->GetDir()->GetId(), 0);
-  dbms_kernal::Page *dir_page = bm->PinPage(dir_pid);
+  auto *bm = dbms_kernel::BufferManager::Get();
+  dbms_kernel::PageId dir_pid(file->GetDir()->GetId(), 0);
+  dbms_kernel::Page *dir_page = bm->PinPage(dir_pid);
   ASSERT_NE(dir_page, nullptr);
-  dbms_kernal::DirectoryPage *dp = dir_page->GetDirPage();
+  dbms_kernel::DirectoryPage *dp = dir_page->GetDirPage();
   ASSERT_TRUE(dp->entries[0].allocated);
   ASSERT_TRUE(dp->entries[0].created);
   ASSERT_EQ(dp->entries[0].free_slots,
-            dbms_kernal::DataPage::GetCapacity(kRecordSize));
+            dbms_kernel::DataPage::GetCapacity(kRecordSize));
   bm->UnpinPage(dir_page);
 }
 
@@ -144,16 +144,16 @@ TEST_F(FileTests, AllocateDirectoryEntry) {
 // DeallocatePage with a default-constructed (truly invalid) PageId returns false
 TEST_F(FileTests, DeallocateDefaultPid) {
   NewFile();
-  bool success = file->DeallocatePage(dbms_kernal::PageId(), 0);
+  bool success = file->DeallocatePage(dbms_kernel::PageId(), 0);
   ASSERT_FALSE(success);
 }
 
 // DeallocatePage with an out-of-range page number or wrong file id returns false
 TEST_F(FileTests, DeallocateInvalidPage) {
   NewFile();
-  dbms_kernal::PageId pid(file->GetId(), 1000);
+  dbms_kernel::PageId pid(file->GetId(), 1000);
   ASSERT_FALSE(file->DeallocatePage(pid, 0));
-  dbms_kernal::PageId pid2(1000, 1000);
+  dbms_kernel::PageId pid2(1000, 1000);
   ASSERT_FALSE(file->DeallocatePage(pid2, 0));
 }
 
@@ -161,7 +161,7 @@ TEST_F(FileTests, DeallocateInvalidPage) {
 // (dealloc only updates the directory entry, it does not remove the raw page)
 TEST_F(FileTests, DeallocatePageCount) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_EQ(file->GetPageCount(), 1u);
@@ -171,7 +171,7 @@ TEST_F(FileTests, DeallocatePageCount) {
 // DeallocatePage on the same pid twice: first call succeeds, second returns false
 TEST_F(FileTests, DeallocateTwoSame) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->DeallocatePage(pid, 0));
@@ -180,7 +180,7 @@ TEST_F(FileTests, DeallocateTwoSame) {
 // After DeallocatePage, PageExists on that pid returns false
 TEST_F(FileTests, DeallocatePageExists) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
@@ -193,13 +193,13 @@ TEST_F(FileTests, DeallocatePageExists) {
 // PageExists with a default-constructed (invalid) PageId returns false
 TEST_F(FileTests, PageExistsInvalidPid) {
   NewFile();
-  ASSERT_FALSE(file->PageExists(dbms_kernal::PageId()));
+  ASSERT_FALSE(file->PageExists(dbms_kernel::PageId()));
 }
 
 // PageExists returns true immediately after AllocatePage
 TEST_F(FileTests, PageExistsAfterAlloc) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->PageExists(pid));
 }
@@ -207,7 +207,7 @@ TEST_F(FileTests, PageExistsAfterAlloc) {
 // PageExists returns false after DeallocatePage
 TEST_F(FileTests, PageExistsAfterDealloc) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
 }
@@ -215,7 +215,7 @@ TEST_F(FileTests, PageExistsAfterDealloc) {
 // PageExists returns false for a page number beyond the allocated range
 TEST_F(FileTests, PageExistsOutOfRange) {
   NewFile();
-  dbms_kernal::PageId pid(file->GetId(), 999);
+  dbms_kernel::PageId pid(file->GetId(), 999);
   ASSERT_FALSE(file->PageExists(pid));
 }
 
@@ -232,19 +232,19 @@ TEST_F(FileTests, NewFileNoScavenge) {
 // ScavengePage after allocate+deallocate returns the same pid that was freed
 TEST_F(FileTests, Scavenge) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
-  dbms_kernal::PageId spid = file->ScavengePage(0);
+  dbms_kernel::PageId spid = file->ScavengePage(0);
   ASSERT_EQ(spid.value, pid.value);
 }
 
 // AllocatePage reuses the scavenged slot instead of creating a new page
 TEST_F(FileTests, ScavengeAlloc) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
-  dbms_kernal::PageId apid = file->AllocatePage(0);
+  dbms_kernel::PageId apid = file->AllocatePage(0);
   ASSERT_EQ(apid.value, pid.value);
 }
 
@@ -262,9 +262,9 @@ TEST_F(FileTests, ScavengeAllAllocated) {
 // After ScavengePage, PageExists on the returned pid returns true
 TEST_F(FileTests, ScavengeUpdatesExists) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
-  dbms_kernal::PageId spid = file->ScavengePage(0);
+  dbms_kernel::PageId spid = file->ScavengePage(0);
   ASSERT_TRUE(spid.IsValid());
   ASSERT_TRUE(file->PageExists(spid));
 }
@@ -276,12 +276,12 @@ TEST_F(FileTests, ScavengeUpdatesExists) {
 // Full alloc→exists→dealloc→not-exists→scavenge→exists cycle across one page
 TEST_F(FileTests, AllocDeallocPageExists) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
   ASSERT_TRUE(file->PageExists(pid));
   ASSERT_TRUE(file->DeallocatePage(pid, 0));
   ASSERT_FALSE(file->PageExists(pid));
-  dbms_kernal::PageId spid = file->ScavengePage(0);
+  dbms_kernel::PageId spid = file->ScavengePage(0);
   ASSERT_EQ(spid.value, pid.value);
   ASSERT_TRUE(file->PageExists(spid));
 }
@@ -292,7 +292,7 @@ TEST_F(FileTests, AllocDeallocCycle) {
   NewFile();
   static const uint32_t kCycles = 5;
   for (uint32_t i = 0; i < kCycles; ++i) {
-    dbms_kernal::PageId pid = file->AllocatePage(0);
+    dbms_kernel::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
     ASSERT_TRUE(file->DeallocatePage(pid, 0));
   }
@@ -308,7 +308,7 @@ TEST_F(FileTests, AllocDeallocCycle) {
 static const uint32_t kThreads = 5;
 static const uint32_t kAllocs  = 10;
 
-void MultiThreadCreate(dbms_kernal::File &file) {
+void MultiThreadCreate(dbms_kernel::File &file) {
   for (uint32_t i = 0; i < kAllocs; ++i) {
     ASSERT_TRUE(file.AllocatePage(0).IsValid());
   }
@@ -333,12 +333,12 @@ void MultiThreadCreate(dbms_kernal::File &file) {
   ASSERT_EQ(s.st_size, (off_t)((kThreads + 1) * kAllocs * PAGE_SIZE));
 }
 
-void MultiThreadDealloc(dbms_kernal::File &file) {
+void MultiThreadDealloc(dbms_kernel::File &file) {
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kThreads; ++i) {
     threads.push_back(std::thread([&](uint32_t thread_idx) {
       for (uint32_t j = 0; j < kAllocs; ++j) {
-        dbms_kernal::PageId pid(file.GetId(), thread_idx * kAllocs + j);
+        dbms_kernel::PageId pid(file.GetId(), thread_idx * kAllocs + j);
         ASSERT_TRUE(file.DeallocatePage(pid, 0));
       }
     }, i));
@@ -354,14 +354,14 @@ void MultiThreadDealloc(dbms_kernal::File &file) {
 // 5 threads each create a separate File concurrently; both data and dir files
 // are present on disk for every thread after join
 GTEST_TEST(File, MultiThreadCreation) {
-  dbms_kernal::BufferManager::Initialize(10);
+  dbms_kernel::BufferManager::Initialize(10);
   std::vector<std::thread> threads;
   std::vector<std::string> names;
   for (uint32_t i = 0; i < kThreads; ++i) {
     std::string name = std::to_string(i) + "testfile";
     names.push_back(name);
     threads.push_back(std::thread([=](uint32_t i) {
-      auto *f = new dbms_kernal::File(name.c_str(), 8);
+      auto *f = new dbms_kernel::File(name.c_str(), 8);
       delete f;
     }, i));
   }
@@ -373,30 +373,30 @@ GTEST_TEST(File, MultiThreadCreation) {
     int ret = system(("rm -rf " + names[i] + " " + names[i] + ".dir").c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
   }
-  dbms_kernal::BufferManager::Uninitialize();
+  dbms_kernel::BufferManager::Uninitialize();
 }
 
 // Multiple threads concurrently allocate pages; total page count and file size
 // are consistent after all threads join
 GTEST_TEST(File, MultiThreadAlloc) {
-  dbms_kernal::BufferManager::Initialize(10);
-  dbms_kernal::File file("testfile", 8);
+  dbms_kernel::BufferManager::Initialize(10);
+  dbms_kernel::File file("testfile", 8);
   MultiThreadCreate(file);
   int ret = system("rm -rf testfile testfile.dir");
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
-  dbms_kernal::BufferManager::Uninitialize();
+  dbms_kernel::BufferManager::Uninitialize();
 }
 
 // After concurrent alloc, multiple threads concurrently deallocate pages;
 // file size stays the same (dealloc is logical, not physical)
 GTEST_TEST(File, MultiThreadDealloc) {
-  dbms_kernal::BufferManager::Initialize(10);
-  dbms_kernal::File file("testfile", 8);
+  dbms_kernel::BufferManager::Initialize(10);
+  dbms_kernel::File file("testfile", 8);
   MultiThreadCreate(file);
   MultiThreadDealloc(file);
   int ret = system("rm -rf testfile testfile.dir");
   LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
-  dbms_kernal::BufferManager::Uninitialize();
+  dbms_kernel::BufferManager::Uninitialize();
 }
 
 // Threads concurrently allocate pages while the main thread checks PageExists
@@ -406,7 +406,7 @@ TEST_F(FileTests, ConcurrentAllocPageExists) {
   NewFile();
   // Pre-allocate pages that will be checked concurrently
   static const uint32_t kPreAlloc = 5;
-  std::vector<dbms_kernal::PageId> pre_pids;
+  std::vector<dbms_kernel::PageId> pre_pids;
   for (uint32_t i = 0; i < kPreAlloc; ++i) {
     pre_pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pre_pids[i].IsValid());
@@ -436,7 +436,7 @@ TEST_F(FileTests, ConcurrentAllocDealloc) {
   static const uint32_t kWorkers = 4;
 
   // Pre-allocate all pages so dealloc threads have something to work on
-  std::vector<dbms_kernal::PageId> pids;
+  std::vector<dbms_kernel::PageId> pids;
   for (uint32_t i = 0; i < kWorkers * kPagesPerThread; ++i) {
     pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pids[i].IsValid());
@@ -461,7 +461,7 @@ TEST_F(FileTests, ConcurrentAllocDealloc) {
 // the rest return false; the page does not exist after join
 TEST_F(FileTests, ConcurrentDeallocContention) {
   NewFile();
-  dbms_kernal::PageId pid = file->AllocatePage(0);
+  dbms_kernel::PageId pid = file->AllocatePage(0);
   ASSERT_TRUE(pid.IsValid());
 
   static const uint32_t kWorkers = 4;
@@ -489,13 +489,13 @@ TEST_F(FileTests, ConcurrentScavengeContention) {
 
   // Allocate and immediately deallocate kPages pages so all are scavengeable
   for (uint32_t i = 0; i < kPages; ++i) {
-    dbms_kernal::PageId pid = file->AllocatePage(0);
+    dbms_kernel::PageId pid = file->AllocatePage(0);
     ASSERT_TRUE(pid.IsValid());
     ASSERT_TRUE(file->DeallocatePage(pid, 0));
   }
 
   // kWorkers threads all call ScavengePage at the same time
-  std::vector<dbms_kernal::PageId> results(kWorkers);
+  std::vector<dbms_kernel::PageId> results(kWorkers);
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < kWorkers; ++i) {
     threads.push_back(std::thread([&, i]() {
@@ -527,7 +527,7 @@ TEST_F(FileTests, ConcurrentMixedContention) {
   static const uint32_t kOpsPerThread = 20;
 
   // Seed the file with pages so threads have something to work with
-  std::vector<dbms_kernal::PageId> pids;
+  std::vector<dbms_kernel::PageId> pids;
   for (uint32_t i = 0; i < kPreAlloc; ++i) {
     pids.push_back(file->AllocatePage(0));
     ASSERT_TRUE(pids[i].IsValid());
@@ -561,7 +561,7 @@ TEST_F(FileTests, ConcurrentMixedContention) {
 
   // Post-join: every page that reports existing must have a valid pid
   for (uint32_t i = 0; i < file->GetPageCount(); ++i) {
-    dbms_kernal::PageId pid(file->GetId(), i);
+    dbms_kernel::PageId pid(file->GetId(), i);
     if (file->PageExists(pid)) {
       ASSERT_TRUE(pid.IsValid());
     }
