@@ -1,4 +1,4 @@
-# DBMS - Database Management System
+# DBMS Kernel
 # Author - Rashed Hadi
 
 cmake_minimum_required(VERSION 3.10)

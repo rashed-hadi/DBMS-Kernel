@@ -1,4 +1,4 @@
-# DBMS - Database Management System
+# DBMS Kernel
 # Author - Rashed Hadi
 add_subdirectory(Storage)
 add_subdirectory(Index)

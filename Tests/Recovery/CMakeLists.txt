@@ -1,4 +1,4 @@
-# DBMS - Database Management System
+# DBMS Kernel
 # Author - Rashed Hadi
 add_executable(recovery_test recovery_test.cc)
 target_link_libraries(recovery_test gtest glog gflags gtest_main pthread

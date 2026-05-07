@@ -1,4 +1,4 @@
-// DBMS - Databse Management System
+// DBMS Kernel
 // Author - Rashed Hadi
 
 #pragma once

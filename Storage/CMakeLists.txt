@@ -1,4 +1,4 @@
-# DBMS - Database Management System
+# DBMS Kernel
 # Author - Rashed Hadi 
 add_library(basefile basefile.cc)
 add_library(buffermanager buffer_manager.cc)

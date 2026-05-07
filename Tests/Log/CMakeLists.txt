@@ -1,4 +1,4 @@
-# DBMS - Database Management System
+# DBMS Kernel
 # Author - Rashed Hadi
 add_executable(log_manager_test log_manager_test.cc)
 target_link_libraries(log_manager_test gtest glog gflags gtest_main pthread logmanager lockmanager)

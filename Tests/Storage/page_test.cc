@@ -1,4 +1,4 @@
-// DBMS - Database Management System
+// DBMS Kernel
 // Author - Rashed Hadi
 
 #include <glog/logging.h>

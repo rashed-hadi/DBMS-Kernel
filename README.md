@@ -1,13 +1,13 @@
 
-# DBMS - Database Management System
-Welcome to Rashed Hadi's DBMS!
+# DBMS Kernel
+Welcome to Rashed Hadi's DBMS Kernel!
 
 ## Build
 
 ```bash
 mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Debug or Release or RelWithDebInfo.
-make -jN
+cmake .. -DCMAKE_BUILD_TYPE=Debug or Release.
+make -j$(nproc)
 ```
 
 ## Testing
