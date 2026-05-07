@@ -23,6 +23,11 @@ void RecoveryManager::Analyze() {
   uint64_t offset = 0;
   uint64_t next_offset = 0;
 
+  // TID 0 is used by system operations (e.g. Table constructor's AllocatePage).
+  // There is never a Commit/End for TID 0, so treat it as permanently Ended so
+  // that undo does not roll back the initial page allocation.
+  tx_table[0] = Ended;
+
   // loop over records adding to the tx map
   LogRecord *curr_record = lm->ReadRecord(offset, &next_offset);
   while (curr_record != nullptr) {
@@ -116,7 +121,12 @@ void RecoveryManager::Redo() {
 
       // if insert redo insert
       if (curr_type == LogRecord::Insert) {
+        if (dp->record_size == 0) dp->record_size = curr_record->payload_size;
         dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+        if (!dp->SlotOccupied(rid.GetSlotId())) {
+          dp->SetBitArray(rid.GetSlotId(), true);
+          dp->record_count++;
+        }
         p->SetDirty(true);
       }
 
@@ -225,7 +235,12 @@ void RecoveryManager::Undo() {
 
       // if delete undo by writing the before-image back
       if (curr_type == LogRecord::Delete) {
+        if (dp->record_size == 0) dp->record_size = curr_record->payload_size;
         dp->WriteSlot(curr_record->payload, rid.GetSlotId());
+        if (!dp->SlotOccupied(rid.GetSlotId())) {
+          dp->SetBitArray(rid.GetSlotId(), true);
+          dp->record_count++;
+        }
         p->SetDirty(true);
       }
 

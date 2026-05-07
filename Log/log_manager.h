@@ -5,7 +5,6 @@
 
 #include <cstdint>
 #include <mutex>
-#include <unistd.h>
 #include <yase_internal.h>
 
 namespace yase {

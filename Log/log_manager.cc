@@ -422,6 +422,7 @@ bool LogManager::TruncateLog() {
     return false;
   }
   lseek(fd, 0, SEEK_SET);
+  logbuf_offset = 0;
   durable_lsn = 0;
   current_lsn = 0;
   return true;
