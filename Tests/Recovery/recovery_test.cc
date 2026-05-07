@@ -41,8 +41,8 @@ class RecoveryTests : public ::testing::Test {
   }
 
   void Cleanup() {
-    system(("rm -f " + std::string(kTableName) + " " +
-            std::string(kTableName) + ".dir " + std::string(kLogFile)).c_str());
+    EXPECT_EQ(0, system(("rm -f " + std::string(kTableName) + " " +
+                         std::string(kTableName) + ".dir " + std::string(kLogFile)).c_str()));
   }
 
   void NewTable() {

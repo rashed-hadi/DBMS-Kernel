@@ -27,12 +27,12 @@ class LogManagerTests : public ::testing::Test {
 
   void SetUp() override {
     lm = nullptr;
-    system("rm -rf log_file");
+    EXPECT_EQ(0, system("rm -rf log_file"));
   }
 
   void TearDown() override {
     LogManager::Uninitialize();
-    system("rm -rf log_file");
+    EXPECT_EQ(0, system("rm -rf log_file"));
   }
 
   void NewLogManager(uint32_t mb = 1) {
