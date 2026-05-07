@@ -25,7 +25,10 @@ class LogManagerTests : public ::testing::Test {
  protected:
   LogManager *lm;
 
-  void SetUp() override { lm = nullptr; }
+  void SetUp() override {
+    lm = nullptr;
+    system("rm -rf log_file");
+  }
 
   void TearDown() override {
     LogManager::Uninitialize();

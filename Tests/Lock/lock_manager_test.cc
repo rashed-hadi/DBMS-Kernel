@@ -970,6 +970,9 @@ int main(int argc, char **argv) {
   yase::LogManager::Initialize("log_file", 1);
   ::google::InitGoogleLogging(argv[0]);
   ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
+  int result = RUN_ALL_TESTS();
+  yase::LogManager::Uninitialize();
+  remove("log_file");
+  return result;
 }
 
