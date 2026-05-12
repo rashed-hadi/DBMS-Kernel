@@ -98,3 +98,9 @@ Run a specific suite:
 ./Tests/Index/skiplist_test
 ./Tests/Recovery/recovery_test
 ```
+
+## Future Work
+
+**Buffer Pool Eviction**: the current buffer pool is fixed-size and does not resize at runtime. If all pages are pinned and a new page is requested, it fails. A production system would either support dynamic pool resizing or implement a more aggressive eviction strategy that can wait for a page to become unpinned.
+
+**Checkpointed Recovery**: currently recovery replays the entire log from the previous session on every startup, then truncates it. A production system would periodically write checkpoints to mark a known stable state so recovery only needs to scan from the last checkpoint.
