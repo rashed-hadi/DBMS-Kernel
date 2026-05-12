@@ -6,13 +6,20 @@ A database storage engine written from scratch in C++17, implementing the core s
 
 ### Storage
 
-Fixed-size 4 KB pages with two layouts:
+The storage layer is built in three levels from disk up to the user-facing API:
 
-- **DataPage** — slotted page with records packed left-to-right and a bit array tracking occupied slots growing right-to-left.
-- **DirectoryPage** — 1024 entries, each tracking the free slot count, allocation, and creation state of a corresponding data page.
+**BaseFile** handles raw disk I/O on fixed-size 4 KB pages by page number.
 
-- **PageId** — page address in a 64-bit encoding. Packs a 32-bit file ID and 16-bit page number into a single integer.
-- **RID** — Extends PageId with a 16-bit slot ID to track records.
+**File** builds on BaseFile, adding page allocation and free space tracking via directory pages. Each directory page holds 1024 entries, each recording the free slot count, allocation state, and creation state of a corresponding data page.
+
+**Table** is the user-facing abstraction, exposing Insert, Read, Update, and Delete on fixed-size records. It uses the buffer manager to bring pages into memory and the file layer to allocate new pages when needed.
+
+Pages use two layouts:
+
+- **DataPage** records are packed left-to-right with a bit array tracking occupied slots growing right-to-left.
+- **DirectoryPage** each hold 1024 entries tracking free space across a segment of data pages.
+
+Records are addressed by a **RID**, a 64-bit value encoding a 32-bit file ID, 16-bit page number, and 16-bit slot ID, making any record in the system locatable from a single integer.
 
 ### Buffer Manager
 
@@ -34,13 +41,11 @@ Write-ahead log with an in-memory buffer flushed to a persistent log file. Suppo
 
 Three-phase ARIES-style recovery on startup:
 
-1. **Analyze** — scan the log to reconstruct which transactions committed, aborted, or were in-flight at the time of the crash.
-2. **Redo** — replay all operations from committed transactions to restore database state.
-3. **Undo** — roll back all in-flight transactions using before-images from the log.
+1. **Analyze**: scan the log to reconstruct which transactions committed, aborted, or were in-flight at the time of the crash.
+2. **Redo**: replay all operations from committed transactions to restore database state.
+3. **Undo**: roll back all in-flight transactions using before-images from the log.
 
 After recovery, dirty pages are flushed and the log is truncated.
-
-
 
 ## Build
 
