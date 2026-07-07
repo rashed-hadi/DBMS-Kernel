@@ -59,6 +59,14 @@ TEST_F(LockManagerTests, UninitializeWithActiveLocks) {
   ASSERT_EQ(LockManager::Get(), nullptr);
 }
 
+// TID 0 is reserved for system operations (e.g. Table's initial AllocatePage);
+// no real Transaction should ever be assigned timestamp 0, regardless of how
+// many transactions were created earlier in the process
+TEST_F(LockManagerTests, TimestampNeverZero) {
+  Transaction t;
+  ASSERT_NE(t.GetTimestamp(), (uint64_t)0);
+}
+
 // ------------
 // AcquireLock
 // ------------

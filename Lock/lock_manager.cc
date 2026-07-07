@@ -9,7 +9,8 @@
 namespace dbms_kernel {
 
 // Timestamp counter
-std::atomic<uint64_t> Transaction::ts_counter(0);
+// starts at 1, not 0, since TID 0 is reserved for system operations (e.g. Table's initial AllocatePage)
+std::atomic<uint64_t> Transaction::ts_counter(1);
 
 // Active transactions list
 std::list<Transaction *> Transaction::active_transactions;
