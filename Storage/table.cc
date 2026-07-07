@@ -25,6 +25,7 @@ RID Table::Insert(Transaction *tx, const char *record) {
   auto *bm = BufferManager::Get();
 
   LogManager *lm = LogManager::Get();
+  LockManager *lock_m = LockManager::Get();
 
   PageId pid;
 
@@ -71,9 +72,18 @@ retry:
     goto retry;
   }
 
-  // slot reserved — log before writing data (WAL)
+  // slot reserved — build the new record's RID
+  RID new_rid(pid, slot);
+
+  // acquire an exclusive lock on the new record before anyone else can see it
+  // no other transaction can name this RID yet, so this always grants right away
+  if (lock_m != nullptr && tx != nullptr) {
+    lock_m->AcquireLock(tx, new_rid, LockRequest::Mode::XL, false);
+  }
+
+  // log before writing data (WAL)
   if (lm != nullptr && tx != nullptr) {
-    lm->LogInsert(tx->GetTimestamp(), RID(pid, slot), record, this->record_size);
+    lm->LogInsert(tx->GetTimestamp(), new_rid, record, this->record_size);
   }
 
   // write data then mark dirty
@@ -115,9 +125,22 @@ retry:
 }
 
 // read record into buffer
-bool Table::Read(RID rid, void *out_buf) {
+bool Table::Read(Transaction *tx, RID rid, void *out_buf) {
   // initial check
-  if (!rid.IsValid() || !file.PageExists(rid)) {
+  if (!rid.IsValid()) {
+    return false;
+  }
+
+  // acquire the record lock before touching storage, so isolation is
+  // established even before we know whether the record currently exists
+  LockManager *lock_m = LockManager::Get();
+  if (lock_m != nullptr && tx != nullptr) {
+    if (!lock_m->AcquireLock(tx, rid, LockRequest::Mode::SH, false)) {
+      return false;
+    }
+  }
+
+  if (!file.PageExists(rid)) {
     return false;
   }
 
@@ -145,6 +168,15 @@ bool Table::Delete(Transaction *tx, RID rid) {
   // intial check
   if (!rid.IsValid()) {
     return false;
+  }
+
+  // acquire the record lock before pinning the page, so a possibly multi-second
+  // wait-die wait does not tie up a scarce buffer frame while we wait
+  LockManager *lock_m = LockManager::Get();
+  if (lock_m != nullptr && tx != nullptr) {
+    if (!lock_m->AcquireLock(tx, rid, LockRequest::Mode::XL, false)) {
+      return false;
+    }
   }
 
   auto *bm = BufferManager::Get();
@@ -222,6 +254,16 @@ bool Table::Update(Transaction *tx, RID rid, const char *record) {
   if (!rid.IsValid()) {
     return false;
   }
+
+  // acquire the record lock before pinning the page, so a possibly multi-second
+  // wait-die wait does not tie up a scarce buffer frame while we wait
+  LockManager *lock_m = LockManager::Get();
+  if (lock_m != nullptr && tx != nullptr) {
+    if (!lock_m->AcquireLock(tx, rid, LockRequest::Mode::XL, false)) {
+      return false;
+    }
+  }
+
   auto *bm = BufferManager::Get();
   LogManager *lm = LogManager::Get();
 

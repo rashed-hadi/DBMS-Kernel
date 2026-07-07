@@ -9,6 +9,7 @@
 #include <glog/logging.h>
 #include <gtest/gtest.h>
 
+#include <Lock/lock_manager.h>
 #include <Storage/buffer_manager.h>
 #include <Storage/page.h>
 #include <Storage/table.h>
@@ -26,9 +27,14 @@ class TableTests : public ::testing::Test {
     int ret = system(("rm -rf " + table_name + " " + table_name + ".dir").c_str());
     LOG_IF(FATAL, ret == -1) << "Error cleaning up testing files";
     dbms_kernel::BufferManager::Initialize(kPoolSize);
+    // lock manager is initialized alongside the buffer pool so tests can pass
+    // real Transaction objects; tests that pass nullptr as tx are unaffected
+    // since Table only calls into the lock manager when tx is non-null
+    dbms_kernel::LockManager::Initialize();
   }
 
   void TearDown() override {
+    dbms_kernel::LockManager::Uninitialize();
     dbms_kernel::BufferManager::Uninitialize();
     delete table;
     table = nullptr;
@@ -127,7 +133,7 @@ TEST_F(TableTests, InsertReadback) {
   dbms_kernel::RID rid = table->Insert(nullptr, (char *)&val);
   ASSERT_TRUE(rid.IsValid());
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, val);
 }
 
@@ -186,7 +192,7 @@ TEST_F(TableTests, InsertDirectoryFreeSlots) {
 TEST_F(TableTests, ReadInvalidRID) {
   NewTable();
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(dbms_kernel::RID(), &out));
+  ASSERT_FALSE(table->Read(nullptr, dbms_kernel::RID(), &out));
 }
 
 // Read with a RID pointing to a page number beyond the allocated range returns false
@@ -194,7 +200,7 @@ TEST_F(TableTests, ReadNonExistentPage) {
   NewTable();
   dbms_kernel::RID rid(dbms_kernel::PageId(table->GetFileId(), 999), 0);
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, rid, &out));
 }
 
 // Read on a slot that was deleted returns false
@@ -205,7 +211,7 @@ TEST_F(TableTests, ReadDeletedRecord) {
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, rid, &out));
 }
 
 // Insert N records then Read each back; all values match what was inserted
@@ -221,7 +227,7 @@ TEST_F(TableTests, ReadMultipleRecords) {
   }
   for (uint32_t i = 0; i < kRecords; ++i) {
     uint64_t out = 0;
-    ASSERT_TRUE(table->Read(rids[i], &out));
+    ASSERT_TRUE(table->Read(nullptr, rids[i], &out));
     ASSERT_EQ(out, (uint64_t)i);
   }
 }
@@ -297,7 +303,7 @@ TEST_F(TableTests, DeleteReadAfter) {
   ASSERT_TRUE(rid.IsValid());
   ASSERT_TRUE(table->Delete(nullptr, rid));
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, rid, &out));
 }
 
 // ------
@@ -328,7 +334,7 @@ TEST_F(TableTests, UpdateAfterInsert) {
   uint64_t updated = 999;
   ASSERT_TRUE(table->Update(nullptr, rid, (char *)&updated));
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, updated);
 }
 
@@ -344,11 +350,11 @@ TEST_F(TableTests, UpdateDoesNotAffectOthers) {
   uint64_t updated = 999;
   ASSERT_TRUE(table->Update(nullptr, rids[1], (char *)&updated));
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rids[1], &out));
+  ASSERT_TRUE(table->Read(nullptr, rids[1], &out));
   ASSERT_EQ(out, updated);
-  ASSERT_TRUE(table->Read(rids[0], &out));
+  ASSERT_TRUE(table->Read(nullptr, rids[0], &out));
   ASSERT_EQ(out, vals[0]);
-  ASSERT_TRUE(table->Read(rids[2], &out));
+  ASSERT_TRUE(table->Read(nullptr, rids[2], &out));
   ASSERT_EQ(out, vals[2]);
 }
 
@@ -385,7 +391,7 @@ GTEST_TEST(Table, SimpleTableTest) {
     for (uint64_t i = 0; i < max_nrecs_per_page; ++i) {
       dbms_kernel::RID rid(dbms_kernel::PageId(table.GetFileId(), p), i);
 
-      bool success = table.Read(rid, (void *)&value);
+      bool success = table.Read(nullptr, rid, (void *)&value);
       ASSERT_TRUE(success);
       ASSERT_EQ(value, i);
 
@@ -405,7 +411,7 @@ GTEST_TEST(Table, SimpleTableTest) {
     bool success = table.Update(nullptr, rid, record);
     ASSERT_TRUE(success);
 
-    success = table.Read(rid, record);
+    success = table.Read(nullptr, rid, record);
     ASSERT_EQ(*(uint64_t*)record, i + 27);
   }
 
@@ -449,7 +455,7 @@ TEST_F(TableTests, MultiPageInsertRead) {
   }
   for (uint32_t i = 0; i < total; ++i) {
     uint64_t out = 0;
-    ASSERT_TRUE(table->Read(rids[i], &out));
+    ASSERT_TRUE(table->Read(nullptr, rids[i], &out));
     ASSERT_EQ(out, (uint64_t)i);
   }
 }
@@ -499,7 +505,7 @@ TEST_F(TableTests, ConcurrentRead) {
   for (uint32_t i = 0; i < kReaders; ++i) {
     threads.push_back(std::thread([&]() {
       uint64_t out = 0;
-      ASSERT_TRUE(table->Read(rid, &out));
+      ASSERT_TRUE(table->Read(nullptr, rid, &out));
       ASSERT_EQ(out, val);
     }));
   }
@@ -529,7 +535,7 @@ TEST_F(TableTests, ConcurrentDelete) {
   for (auto &t : threads) t.join();
   for (auto &rid : rids) {
     uint64_t out = 0;
-    ASSERT_FALSE(table->Read(rid, &out));
+    ASSERT_FALSE(table->Read(nullptr, rid, &out));
   }
 }
 
@@ -558,7 +564,7 @@ TEST_F(TableTests, ConcurrentUpdate) {
   for (uint32_t i = 0; i < kWorkers; ++i) {
     for (uint32_t j = 0; j < kPerThread; ++j) {
       uint64_t out = 0;
-      ASSERT_TRUE(table->Read(rids[i * kPerThread + j], &out));
+      ASSERT_TRUE(table->Read(nullptr, rids[i * kPerThread + j], &out));
       ASSERT_EQ(out, i * 1000 + j);
     }
   }
@@ -589,7 +595,7 @@ TEST_F(TableTests, ConcurrentInsertRead) {
     threads.push_back(std::thread([&]() {
       for (int j = 0; j < 100; ++j) {
         uint64_t out = 0;
-        if (table->Read(rid, &out)) {
+        if (table->Read(nullptr, rid, &out)) {
           if (out != pre_val && out != new_val) {
             torn.store(true);
           }
@@ -622,7 +628,7 @@ TEST_F(TableTests, ConcurrentDeleteContention) {
   for (auto &t : threads) t.join();
   ASSERT_EQ(success_count.load(), 1) << "exactly one delete should succeed";
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, rid, &out));
 }
 
 // 4 threads all Update the same record to thread-specific values simultaneously;
@@ -647,7 +653,7 @@ TEST_F(TableTests, ConcurrentUpdateContention) {
   }
   for (auto &t : threads) t.join();
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_TRUE(expected_vals.count(out)) << "post-join value " << out << " not from any thread";
 }
 
@@ -693,7 +699,7 @@ TEST_F(TableTests, ConcurrentMixed) {
   threads.push_back(std::thread([&]() {
     for (uint32_t i = kRecords / 2; i < kRecords; ++i) {
       uint64_t out = 0;
-      if (table->Read(rids[i], &out)) {
+      if (table->Read(nullptr, rids[i], &out)) {
         if (out != (uint64_t)i && out != 0xDEAD) {
           torn.store(true);
         }
@@ -703,6 +709,123 @@ TEST_F(TableTests, ConcurrentMixed) {
 
   for (auto &t : threads) t.join();
   ASSERT_FALSE(torn.load()) << "torn read detected in ConcurrentMixed";
+}
+
+// -----------------------
+// Lock manager integration
+// -----------------------
+
+// Insert acquires an XL lock on the new RID and holds it until commit;
+// a different, uncommitted transaction cannot grab a conflicting lock
+// (XL or SH) in the meantime, and it becomes available right after commit
+TEST_F(TableTests, InsertHoldsExclusiveLockUntilCommit) {
+  NewTable();
+  dbms_kernel::Transaction t1;
+  uint64_t val = 5;
+  dbms_kernel::RID rid = table->Insert(&t1, (char *)&val);
+  ASSERT_TRUE(rid.IsValid());
+
+  auto *lock_m = dbms_kernel::LockManager::Get();
+  ASSERT_TRUE(lock_m);
+
+  // a different, uncommitted transaction cannot grab a conflicting lock
+  dbms_kernel::Transaction t2;
+  ASSERT_FALSE(lock_m->AcquireLock(&t2, rid, dbms_kernel::LockRequest::Mode::XL, true));
+  ASSERT_FALSE(lock_m->AcquireLock(&t2, rid, dbms_kernel::LockRequest::Mode::SH, true));
+
+  // t1 already holds the lock, re-requesting the same mode is a no-op success
+  ASSERT_TRUE(lock_m->AcquireLock(&t1, rid, dbms_kernel::LockRequest::Mode::XL, true));
+
+  ASSERT_TRUE(t1.Commit());
+
+  // lock released at commit, t2 can now acquire it
+  ASSERT_TRUE(lock_m->AcquireLock(&t2, rid, dbms_kernel::LockRequest::Mode::XL, true));
+  ASSERT_TRUE(t2.Commit());
+}
+
+// Wait-die: a younger transaction's Update on a record XL-locked by an older,
+// still-active transaction is denied immediately rather than granted or made to wait
+TEST_F(TableTests, UpdateDeniedForYoungerTransactionUnderContention) {
+  NewTable();
+  uint64_t init_val = 1;
+  dbms_kernel::RID rid = table->Insert(nullptr, (char *)&init_val);
+  ASSERT_TRUE(rid.IsValid());
+
+  dbms_kernel::Transaction t_old;
+  uint64_t old_val = 10;
+  ASSERT_TRUE(table->Update(&t_old, rid, (char *)&old_val));
+
+  // t_young is constructed after t_old, so it has a strictly larger timestamp
+  dbms_kernel::Transaction t_young;
+  uint64_t young_val = 20;
+  ASSERT_FALSE(table->Update(&t_young, rid, (char *)&young_val));
+
+  // record still reflects t_old's update, t_young never touched it
+  uint64_t out = 0;
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
+  ASSERT_EQ(out, old_val);
+
+  ASSERT_TRUE(t_old.Commit());
+  ASSERT_NE(t_young.Abort(), dbms_kernel::Transaction::kInvalidTimestamp);
+}
+
+// Same wait-die contention as above, this time on Delete
+TEST_F(TableTests, DeleteDeniedForYoungerTransactionUnderContention) {
+  NewTable();
+  uint64_t init_val = 1;
+  dbms_kernel::RID rid = table->Insert(nullptr, (char *)&init_val);
+  ASSERT_TRUE(rid.IsValid());
+
+  dbms_kernel::Transaction t_old;
+  ASSERT_TRUE(table->Delete(&t_old, rid));
+
+  dbms_kernel::Transaction t_young;
+  ASSERT_FALSE(table->Delete(&t_young, rid));
+
+  ASSERT_TRUE(t_old.Commit());
+  ASSERT_NE(t_young.Abort(), dbms_kernel::Transaction::kInvalidTimestamp);
+}
+
+// Two transactions both taking SH locks via Read on the same record succeed,
+// since shared locks are mutually compatible
+TEST_F(TableTests, ReadSharedLocksAreCompatible) {
+  NewTable();
+  uint64_t val = 7;
+  dbms_kernel::RID rid = table->Insert(nullptr, (char *)&val);
+  ASSERT_TRUE(rid.IsValid());
+
+  dbms_kernel::Transaction t1;
+  dbms_kernel::Transaction t2;
+  uint64_t out1 = 0, out2 = 0;
+  ASSERT_TRUE(table->Read(&t1, rid, &out1));
+  ASSERT_TRUE(table->Read(&t2, rid, &out2));
+  ASSERT_EQ(out1, val);
+  ASSERT_EQ(out2, val);
+
+  ASSERT_TRUE(t1.Commit());
+  ASSERT_TRUE(t2.Commit());
+}
+
+// With a nullptr transaction, Table never touches the lock manager, even
+// though it is initialized and available; existing nullptr-tx call sites are
+// unaffected by the lock manager integration
+TEST_F(TableTests, NullptrTransactionSkipsLocking) {
+  NewTable();
+  uint64_t val = 3;
+  dbms_kernel::RID rid = table->Insert(nullptr, (char *)&val);
+  ASSERT_TRUE(rid.IsValid());
+
+  uint64_t out = 0;
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
+
+  uint64_t new_val = 4;
+  ASSERT_TRUE(table->Update(nullptr, rid, (char *)&new_val));
+  ASSERT_TRUE(table->Delete(nullptr, rid));
+
+  auto *lock_m = dbms_kernel::LockManager::Get();
+  ASSERT_TRUE(lock_m);
+  ASSERT_EQ(lock_m->GetLockTableRef().size(), 0)
+      << "no lock table entry should exist when every call used tx = nullptr";
 }
 
 int main(int argc, char **argv) {

@@ -23,9 +23,10 @@ public:
   RID Insert(Transaction *tx, const char *record);
 
   // Read a record with a given RID
+  // @tx: transaction performing the read
   // @rid: RID of the record to be read
   // @out_buf: memory provided by user to store the read record
-  bool Read(RID rid, void *out_buf);
+  bool Read(Transaction *tx, RID rid, void *out_buf);
 
   // Delete a record with the given RID
   // @tx: transaction performing the delete

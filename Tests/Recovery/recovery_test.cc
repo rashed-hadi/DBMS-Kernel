@@ -163,9 +163,9 @@ TEST_F(RecoveryTests, Redo_SkipsInFlight) {
 
   // inflight was not commited or redone so should not read
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(committed_rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, committed_rid, &out));
   ASSERT_EQ(out, committed_val);
-  ASSERT_FALSE(table->Read(inflight_rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, inflight_rid, &out));
 }
 
 // Test if committed insert is redone
@@ -184,7 +184,7 @@ TEST_F(RecoveryTests, Redo_Insert) {
 
   // check if redone
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, val);
 }
 
@@ -211,7 +211,7 @@ TEST_F(RecoveryTests, Redo_CommittedUpdate) {
 
   // read should get updated value although it didnt flush before crash
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, updated);
 }
 
@@ -271,7 +271,7 @@ TEST_F(RecoveryTests, Redo_CommittedDelete) {
 
   // cant read it since delete was redone
   uint64_t out = 0;
-  ASSERT_FALSE(table->Read(rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, rid, &out));
 }
 
 // ----
@@ -303,7 +303,7 @@ TEST_F(RecoveryTests, Undo_SkipsCommitted) {
 
   // make sure insert not undone
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, val);
 }
 
@@ -331,9 +331,9 @@ TEST_F(RecoveryTests, Undo_InFlightInsert) {
 
   // can only read commited one, inflight one deleted/undone
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(committed_rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, committed_rid, &out));
   ASSERT_EQ(out, committed_val);
-  ASSERT_FALSE(table->Read(inflight_rid, &out));
+  ASSERT_FALSE(table->Read(nullptr, inflight_rid, &out));
 }
 
 // In-flight delete is undone/written
@@ -359,7 +359,7 @@ TEST_F(RecoveryTests, Undo_Delete) {
 
   // check if before image present
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, val);
 }
 
@@ -386,7 +386,7 @@ TEST_F(RecoveryTests, Undo_InFlightUpdate) {
 
   // check that update was rolled back
   uint64_t out = 0;
-  ASSERT_TRUE(table->Read(rid, &out));
+  ASSERT_TRUE(table->Read(nullptr, rid, &out));
   ASSERT_EQ(out, original);
 }
 
