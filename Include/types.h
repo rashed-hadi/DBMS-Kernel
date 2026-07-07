@@ -82,7 +82,14 @@ struct Transaction {
     std::lock_guard<std::mutex> guard(active_tx_latch);
     this->active_transactions.push_back(this);
   }
-  ~Transaction() {}
+
+  // Commit()/Abort() already remove committed/aborted transactions from
+  // active_transactions; this covers transactions destroyed while still
+  // in progress, so a dangling pointer is never left in the static list
+  ~Transaction() {
+    std::lock_guard<std::mutex> guard(active_tx_latch);
+    active_transactions.remove(this);
+  }
 
   // Abort the transaction
   // Returns the timestamp of this transaction.
